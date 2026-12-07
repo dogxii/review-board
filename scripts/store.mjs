@@ -460,6 +460,7 @@ export function generateSnapshotHtml(session, styleCssText = "") {
 	const voteMap = session.votes?.votes || {};
 	const threads = session.comments?.threads || {};
 
+	const isZh = session.board?.lang === "zh";
 	const renderThread = (secId, anchorId) => {
 		const t = threads[`${secId}::${anchorId}`];
 		if (!t || !t.messages?.length) return "";
@@ -467,14 +468,11 @@ export function generateSnapshotHtml(session, styleCssText = "") {
 			.map(
 				(m) => `
       <div class="rb-msg rb-msg-${escapeHtml(m.author)}">
-        <div class="rb-msg-meta">
-          <span class="rb-msg-author">${m.author === "agent" ? "Agent" : "Reviewer"}</span>
-        </div>
-        <div class="rb-msg-body">${renderInline(m.body).replace(/\n/g, "<br>")}</div>
+        <span class="rb-msg-who">${m.author === "agent" ? "Agent" : isZh ? "评审人" : "Reviewer"}</span>${renderInline(m.body).replace(/\n/g, "<br>")}
       </div>`,
 			)
 			.join("");
-		return `<div class="rb-thread rb-snapshot-thread">${items}</div>`;
+		return `<div class="rb-thread"><div class="rb-msgs">${items}</div></div>`;
 	};
 
 	const renderBlock = (secId, block) => {
@@ -483,46 +481,46 @@ export function generateSnapshotHtml(session, styleCssText = "") {
 				return `<h1 class="rb-doc-title">${renderInline(block.text)}</h1>`;
 			case "heading": {
 				const tag = `h${Math.min(4, Math.max(2, block.level))}`;
-				return `<div class="rb-block"><${tag} id="${escapeHtml(block.id)}">${renderInline(block.text)}</${tag}>${renderThread(secId, block.id)}</div>`;
+				return `<${tag} class="${block.level === 2 ? "rb-sec-heading" : ""}" id="${escapeHtml(block.id)}">${renderInline(block.text)}</${tag}>`;
 			}
 			case "paragraph":
-				return `<div class="rb-block"><p>${renderInline(block.text)}</p>${renderThread(secId, block.id)}</div>`;
+				return `<p>${renderInline(block.text)}</p>${renderThread(secId, block.id)}`;
 			case "list": {
 				const tag = block.ordered ? "ol" : "ul";
 				const items = block.items.map((it) => `<li>${renderInline(it)}</li>`).join("");
-				return `<div class="rb-block"><${tag}>${items}</${tag}>${renderThread(secId, block.id)}</div>`;
+				return `<div class="rb-card"><div class="rb-card-body"><${tag}>${items}</${tag}></div>${renderThread(secId, block.id)}</div>`;
 			}
 			case "blockquote":
-				return `<div class="rb-block"><blockquote>${renderInline(block.text).replace(/\n/g, "<br>")}</blockquote>${renderThread(secId, block.id)}</div>`;
+				return `<blockquote>${renderInline(block.text).replace(/\n/g, "<br>")}</blockquote>${renderThread(secId, block.id)}`;
 			case "code":
-				return `<div class="rb-block"><pre class="rb-code"><code>${escapeHtml(block.code)}</code></pre>${renderThread(secId, block.id)}</div>`;
+				return `<div class="rb-card"><pre class="rb-code"><code>${escapeHtml(block.code)}</code></pre>${renderThread(secId, block.id)}</div>`;
 			case "table": {
 				const th = block.headers.map((h) => `<th>${renderInline(h)}</th>`).join("");
 				const trs = block.rows
 					.map((r) => `<tr>${r.map((c) => `<td>${renderInline(c)}</td>`).join("")}</tr>`)
 					.join("");
-				return `<div class="rb-block"><div class="rb-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${trs}</tbody></table></div>${renderThread(secId, block.id)}</div>`;
+				return `<div class="rb-card"><div class="rb-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${trs}</tbody></table></div>${renderThread(secId, block.id)}</div>`;
 			}
 			case "metrics": {
-				const cards = block.items
+				const facts = block.items
 					.map(
 						(m) => `
-          <div class="rb-metric">
-            <div class="rb-metric-label">${escapeHtml(m.label || "")}</div>
-            <div class="rb-metric-value">${escapeHtml(m.value || "")}</div>
-            ${m.delta ? `<div class="rb-metric-delta rb-tone-${escapeHtml(m.tone || "neutral")}">${escapeHtml(m.delta)}</div>` : ""}
-          </div>`,
+          <span class="rb-fact tone-${escapeHtml(m.tone || "neutral")}">
+            ${m.label ? `<span class="rb-fact-label">${escapeHtml(m.label)}</span>` : ""}
+            <span class="rb-fact-val">${escapeHtml(m.value || "")}</span>
+            ${m.delta ? `<span class="rb-fact-delta">${escapeHtml(m.delta)}</span>` : ""}
+          </span>`,
 					)
 					.join("");
-				return `<div class="rb-block"><div class="rb-metrics">${cards}</div>${renderThread(secId, block.id)}</div>`;
+				return `<div class="rb-facts">${facts}</div>`;
 			}
 			case "callout":
-				return `<div class="rb-block"><div class="rb-callout rb-callout-${escapeHtml(block.tone)}">${block.title ? `<div class="rb-callout-title">${escapeHtml(block.title)}</div>` : ""}<div class="rb-callout-body">${renderInline(block.body).replace(/\n/g, "<br>")}</div></div>${renderThread(secId, block.id)}</div>`;
+				return `<div class="rb-card"><div class="rb-callout rb-callout-${escapeHtml(block.tone)}">${block.title ? `<div class="rb-callout-title">${escapeHtml(block.title)}</div>` : ""}<div class="rb-callout-body">${renderInline(block.body).replace(/\n/g, "<br>")}</div></div>${renderThread(secId, block.id)}</div>`;
 			case "layers": {
 				const entriesHtml = block.entries
 					.map((e) => {
 						if (e.kind === "wire") {
-							return `<div class="rb-wire"><span>${escapeHtml(e.arrow)}</span>${e.label ? ` <code>${escapeHtml(e.label)}</code>` : ""}</div>`;
+							return `<div class="rb-wire">${escapeHtml(e.arrow)}${e.label ? ` <code>${escapeHtml(e.label)}</code>` : ""}</div>`;
 						}
 						const boxes = e.boxes
 							.map(
@@ -533,10 +531,10 @@ export function generateSnapshotHtml(session, styleCssText = "") {
 						return `<div class="rb-layer">${e.name ? `<div class="rb-layer-name">${escapeHtml(e.name)}</div>` : ""}<div class="rb-layer-boxes">${boxes}</div></div>`;
 					})
 					.join("");
-				return `<div class="rb-block"><div class="rb-layers">${entriesHtml}</div>${renderThread(secId, block.id)}</div>`;
+				return `<div class="rb-card"><div class="rb-layers">${entriesHtml}</div>${renderThread(secId, block.id)}</div>`;
 			}
 			case "html":
-				return `<div class="rb-block"><div class="rb-visual">${block.html}</div>${renderThread(secId, block.id)}</div>`;
+				return `<div class="rb-card"><div class="rb-visual">${block.html}</div>${renderThread(secId, block.id)}</div>`;
 			case "proposal": {
 				const p = block.proposal;
 				const selected = voteMap[p.id]?.selected || [];
@@ -550,8 +548,7 @@ export function generateSnapshotHtml(session, styleCssText = "") {
               <div class="rb-opt-main">
                 <div class="rb-opt-head">
                   <span class="rb-opt-title">${renderInline(o.title)}</span>
-                  ${isRec ? `<span class="rb-rec">Recommended</span>` : ""}
-                  ${isSel ? `<span class="rb-chosen">Selected</span>` : ""}
+                  ${isRec ? `<span class="rb-rec">${isZh ? "推荐" : "Recommended"}</span>` : ""}
                 </div>
                 ${o.summary ? `<div class="rb-opt-summary">${renderInline(o.summary)}</div>` : ""}
               </div>
@@ -559,58 +556,51 @@ export function generateSnapshotHtml(session, styleCssText = "") {
 					})
 					.join("");
 				return `
-        <div class="rb-block">
-          <div class="rb-proposal">
-            <div class="rb-prop-head">
-              <h3 class="rb-prop-title">${renderInline(p.title || p.id)}</h3>
-              <span class="rb-prop-meta">${p.select === "multi" ? "Multi-select" : "Single choice"}</span>
-            </div>
-            ${p.current || p.problem ? `<div class="rb-prop-context">${p.current ? `<div><strong>Current:</strong> ${renderInline(p.current)}</div>` : ""}${p.problem ? `<div><strong>Problem:</strong> ${renderInline(p.problem)}</div>` : ""}</div>` : ""}
-            <div class="rb-opts">${opts}</div>
-          </div>
+        <section class="rb-card rb-prop">
+          <h3 class="rb-prop-title">${renderInline(p.title || p.id)}</h3>
+          ${p.current || p.problem ? `<dl class="rb-prop-dl">${p.current ? `<dt>${isZh ? "现状" : "Current"}</dt><dd>${renderInline(p.current)}</dd>` : ""}${p.problem ? `<dt>${isZh ? "问题" : "Problem"}</dt><dd>${renderInline(p.problem)}</dd>` : ""}</dl>` : ""}
+          <div class="rb-opts">${opts}</div>
           ${renderThread(secId, p.id)}
-        </div>`;
+        </section>`;
 			}
 			case "hr":
-				return `<hr class="rb-hr" />`;
+				return ``;
 			default:
 				return "";
 		}
 	};
 
 	const sectionsHtml = session.sections
+		.filter((s) => s.ready !== false)
 		.map(
 			(sec) => `
     <section class="rb-snapshot-section" id="${escapeHtml(sec.id)}">
-      <div class="rb-snapshot-sec-label">${escapeHtml(sec.title)} · ${escapeHtml(sec.status)}</div>
       ${sec.parsed.blocks.map((b) => renderBlock(sec.id, b)).join("\n")}
     </section>`,
 		)
 		.join("\n");
 
 	return `<!doctype html>
-<html lang="en">
+<html lang="${isZh ? "zh-CN" : "en"}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(session.board.title || session.id)} — Review Board Snapshot</title>
+  <title>${escapeHtml(session.board.title || session.id)}</title>
   <style>
 ${styleCssText}
 body { padding: 32px 20px 80px; }
-.rb-snapshot-wrap { max-width: 780px; margin: 0 auto; }
-.rb-snapshot-header { margin-bottom: 36px; }
-.rb-snapshot-badge { font-size: 12px; color: var(--pk-fg-2); margin-bottom: 8px; }
-.rb-snapshot-section { margin-bottom: 56px; }
-.rb-snapshot-sec-label { font-size: 12px; font-weight: 500; color: var(--pk-fg-3); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 12px; }
-.rb-snapshot-thread { margin-top: 10px; }
+.rb-snapshot-wrap { max-width: 820px; margin: 0 auto; }
+.rb-snapshot-header { margin-bottom: 28px; }
+.rb-snapshot-badge { font-size: 12px; color: var(--pk-fg-3); margin-bottom: 8px; }
+.rb-snapshot-section { margin-bottom: 52px; }
   </style>
 </head>
 <body>
   <main class="rb-snapshot-wrap">
     <header class="rb-snapshot-header">
-      <div class="rb-snapshot-badge">Review Board Snapshot · ${session.summary.decidedProposals}/${session.summary.totalProposals} decided · ${new Date().toISOString().slice(0, 10)}</div>
+      <div class="rb-snapshot-badge">${isZh ? "评审快照" : "Review Board Snapshot"} · ${session.summary.decidedProposals}/${session.summary.totalProposals} · ${new Date().toISOString().slice(0, 10)}</div>
       <h1 class="rb-doc-title">${escapeHtml(session.board.title || session.id)}</h1>
-      ${session.board.subtitle ? `<p style="color:var(--pk-fg-2);margin-top:8px">${escapeHtml(session.board.subtitle)}</p>` : ""}
+      ${session.board.subtitle ? `<p class="rb-lede">${escapeHtml(session.board.subtitle)}</p>` : ""}
     </header>
     ${sectionsHtml}
   </main>

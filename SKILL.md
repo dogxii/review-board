@@ -8,12 +8,13 @@ description: Spin up a local, interactive visual alignment & decision board for 
 Turn messy linear chat alignment into a calm, local, structured decision board.
 The agent writes Markdown + JSON on disk; the human reads visuals, clicks A/B/C choices, and leaves anchored comments in a local web UI (`127.0.0.1`). Live updates stream in < 50ms via SSE.
 
-## When to Use
+## When to Use & Mode Skeletons
 
-- Architecture & refactor reviews before changing significant code
-- Technical RFCs / option trade-offs (A vs B vs C decisions)
-- High-level PR walkthroughs (explain intent, structure, and risks before line-by-line diffs)
-- Design critiques, API contracts, and requirement clarification
+Choose the closest mental model so every section reads in 2–4 minutes:
+- **Architecture Review (`mode: architecture`)**: Split by subsystem (1..N blocks). Each block covers: *How a request flows (numbered steps) → What is stored where (table) → What works well (keep) → Problems & A/B/C proposals*.
+- **PR Walkthrough (`mode: pr`)**: Split by change area: *Why & measured impact → Core execution path → Risk & rollback boundaries → Trade-offs to sign off*.
+- **Tech Selection / RFC (`mode: rfc`)**: *Baseline metrics → Architecture layers → Options matrix → A/B/C proposals*.
+- **Design / Spec Alignment (`mode: spec`)**: *User flow → Edge cases → Open product/UX decisions as A/B/C cards*.
 
 Skip for trivial one-line fixes or simple yes/no questions.
 
@@ -22,9 +23,10 @@ Skip for trivial one-line fixes or simple yes/no questions.
 1. **Measure before claiming.** Count files, endpoints, LOC, tools, tokens, latency, or call sites before stating a problem. Never write vague adjectives ("bloated", "slow") without numbers.
 2. **State what to keep.** Every review should explicitly call out what already works well and should *not* be touched.
 3. **Structure every decision.** Each proposal MUST state: `current` state, `problem` (with evidence), 2–4 concrete options (`A`/`B`/`C`) with trade-offs, and a `recommended` option.
-4. **Chunk the pacing.** Do NOT dump 8 sections at once. Outline the plan, write **Section 1** deeply, wait for the human to review and respond, reply inline to every comment, then move to Section 2.
-5. **Append-only comments.** NEVER delete or overwrite human comments in `comments.json`. Only append `author: "agent"` replies (prefer `cli.mjs reply`).
-6. **100% local & private.** Never bind outside `127.0.0.1`, never fetch external CDNs, never send project data off-machine.
+4. **Promote open questions into proposals.** When a human raises a new design trade-off in a card comment, answer directly in-thread AND append a new ` ```proposal ` card at the bottom of the section (e.g. "Added P4 below for you to pick") so decisions never get lost in prose.
+5. **Chunk the pacing.** Do NOT dump 8 sections at once. Outline the full roadmap in `board.json` (`ready: false` for upcoming blocks), write **Section 1** deeply, wait for human review, reply inline to every comment, then advance to Section 2.
+6. **Append-only comments.** NEVER delete or overwrite human comments in `comments.json`. Only append `author: "agent"` replies (prefer `cli.mjs reply`).
+7. **100% local & private.** Never bind outside `127.0.0.1`, never fetch external CDNs, never send project data off-machine.
 
 ## Directory & Runtime
 

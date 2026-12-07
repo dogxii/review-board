@@ -4,66 +4,56 @@ import { isSoundEnabled, playSound, setSoundEnabled } from "./sounds.mjs";
 const appEl = document.getElementById("app");
 const toastsEl = document.getElementById("toasts");
 
-// ── Bilingual UI Copy (auto-detected, toggleable in ⌘K) ───────────────────────
+// ── Bilingual Copy (100% Unified ZH / EN) ─────────────────────────────────────
 
 const DICT = {
 	zh: {
 		boardTitle: "评审板",
 		sessionsHeading: "评审列表",
-		sessionsSub: "当前工作区的本地架构与决策评审。",
+		sessionsSub: "当前工作区的本地评审会话。",
 		emptySessionsTitle: "还没有评审会话",
 		emptySessionsBody: "让 Agent 初始化一个评审板，或运行",
-		waitingTitle: "等待写入章节",
-		waitingBody: "sections/ 目录下暂无内容，Agent 写入后会自动出现。",
+		waitingTitle: "还没有内容",
+		waitingBody: "Agent 写入章节后会自动出现在这里。",
 		decided: "已拍板",
-		openNotes: "未解决评论",
-		sections: "章节",
-		planned: "待写",
-		exportDecisions: "导出决策记录 decisions.md",
-		offlineSnapshot: "下载离线 HTML 快照",
+		sections: "块",
+		exportDecisions: "导出 decisions.md",
+		offlineSnapshot: "离线 HTML 快照",
 		saved: "已保存",
 		recommended: "推荐",
-		selected: "已选",
-		singleChoice: "单选",
-		multiSelect: "多选",
 		current: "现状",
 		problem: "问题",
 		you: "你",
 		agent: "Agent",
 		send: "发送",
+		addComment: "＋ 评论",
 		delete: "删除",
-		resolve: "解决",
+		resolve: "标为已解决",
 		reopen: "重开",
 		show: "展开",
 		resolved: "已解决",
-		comment: "评论",
-		commentPropPlaceholder: "意见、补充或别的方案… (⌘↩)",
-		commentBlockPlaceholder: "写一条评论… (⌘↩)",
-		doneTitle: "这块看完了？",
-		reviewedTitle: "已标记看完 — 可回终端告知 Agent",
-		doneBtn: "这块看完了 · 复制给 Agent",
+		commentPropPlaceholder: "意见、补充或别的方案… (⌘↩ 发送)",
+		commentBlockPlaceholder: "评论… (⌘↩ 发送)",
+		doneBtn: "这块看完了",
 		reviewedBtn: "✓ 这块看完了",
+		doneHint: "看完后回终端说一声，Agent 读评论并在这里回复。",
 		nextPrefix: "下一块：",
 		cmdPlaceholder: "跳转到章节、提议或操作…",
 		cmdGroups: { sections: "章节", proposals: "提议", actions: "操作" },
-		cmdTitle: "命令面板 (⌘K)",
-		soundTitle: "触感微音效 (m)",
-		themeTitle: "切换亮暗主题 (d)",
-		langTitle: "切换中英文",
-		liveTooltip: "实时同步中 (SSE)",
-		pollTooltip: "轮询同步中",
-		revLabel: (n) => `第 ${n} 版`,
+		cmdOpen: "快速跳转",
+		moreTitle: "更多选项",
 		noMatches: "没有匹配项",
-		switchLang: "切换语言 → English",
-		switchThemeLight: "切换到亮色模式",
-		switchThemeDark: "切换到暗色模式",
-		soundOn: "已开启触感微音效",
-		soundOff: "已静音",
-		enableSound: "开启触感微音效",
-		muteSound: "静音触感微音效",
+		switchLang: "切换语言",
+		langBadge: "English",
+		themeLight: "切换到亮色",
+		themeDark: "切换到暗色",
+		soundLabel: "触感微音效",
+		soundStateOn: "开",
+		soundStateOff: "关",
+		soundOnToast: "已开启触感微音效",
+		soundOffToast: "已静音",
 		allSessions: "全部评审会话",
-		copiedHandoff: "已标记看完 · 交接提示已复制",
-		markedOpen: "已恢复为待评审",
+		copiedWhisper: "已保存 · 交接提示已复制",
 		exportedDecisions: "已保存 decisions.md 并复制到剪贴板",
 		downloadingSnapshot: "正在下载离线 HTML 快照",
 		handoffPrompt: (slug, secId, dec, tot, needs) =>
@@ -85,57 +75,47 @@ const DICT = {
 		sessionsSub: "Local alignment boards in this workspace.",
 		emptySessionsTitle: "No review sessions yet",
 		emptySessionsBody: "Ask your coding agent to initialize a board, or run",
-		waitingTitle: "Waiting for sections",
-		waitingBody: "No Markdown files in sections/ yet. They appear live as your agent writes them.",
-		decided: "Decided",
-		openNotes: "Open notes",
+		waitingTitle: "Nothing here yet",
+		waitingBody: "Sections appear automatically as soon as your agent writes them.",
+		decided: "decided",
 		sections: "sections",
-		planned: "Planned",
 		exportDecisions: "Export decisions.md",
 		offlineSnapshot: "Offline HTML snapshot",
 		saved: "Saved",
 		recommended: "Recommended",
-		selected: "Selected",
-		singleChoice: "Single choice",
-		multiSelect: "Multi-select",
 		current: "Current",
 		problem: "Problem",
 		you: "You",
 		agent: "Agent",
 		send: "Send",
+		addComment: "+ Comment",
 		delete: "Delete",
 		resolve: "Resolve",
 		reopen: "Reopen",
 		show: "Show",
 		resolved: "Resolved",
-		comment: "Comment",
-		commentPropPlaceholder: "Notes, caveats, or another idea… (⌘↩)",
-		commentBlockPlaceholder: "Add a comment… (⌘↩)",
-		doneTitle: "Done with this section?",
-		reviewedTitle: "Reviewed — ready for agent",
-		doneBtn: "Done · Copy for Agent",
-		reviewedBtn: "✓ Reviewed",
+		commentPropPlaceholder: "Notes, caveats, or another option… (⌘↩)",
+		commentBlockPlaceholder: "Comment… (⌘↩)",
+		doneBtn: "Done with this section",
+		reviewedBtn: "✓ Done reviewing",
+		doneHint: "Let your agent know in the terminal — replies appear right here.",
 		nextPrefix: "Next: ",
 		cmdPlaceholder: "Jump to section, proposal, or action…",
 		cmdGroups: { sections: "Sections", proposals: "Proposals", actions: "Actions" },
-		cmdTitle: "Command palette (⌘K)",
-		soundTitle: "Tactile sound (m)",
-		themeTitle: "Toggle theme (d)",
-		langTitle: "Switch language",
-		liveTooltip: "Live SSE sync",
-		pollTooltip: "Polling sync",
-		revLabel: (n) => `rev ${n}`,
+		cmdOpen: "Quick jump",
+		moreTitle: "More options",
 		noMatches: "No matches",
-		switchLang: "Switch language → 中文",
-		switchThemeLight: "Switch to Light mode",
-		switchThemeDark: "Switch to Dark mode",
-		soundOn: "Tactile sound on",
-		soundOff: "Sound muted",
-		enableSound: "Enable tactile sounds",
-		muteSound: "Mute tactile sounds",
+		switchLang: "Language",
+		langBadge: "中文",
+		themeLight: "Light mode",
+		themeDark: "Dark mode",
+		soundLabel: "Tactile sound",
+		soundStateOn: "On",
+		soundStateOff: "Off",
+		soundOnToast: "Tactile sound on",
+		soundOffToast: "Sound muted",
 		allSessions: "All sessions",
-		copiedHandoff: "Marked reviewed · Agent prompt copied",
-		markedOpen: "Marked open for review",
+		copiedWhisper: "Saved · Handoff copied",
 		exportedDecisions: "Saved decisions.md & copied to clipboard",
 		downloadingSnapshot: "Downloading offline HTML snapshot",
 		handoffPrompt: (slug, secId, dec, tot, needs) =>
@@ -153,6 +133,8 @@ const DICT = {
 	},
 };
 
+const ICON_MORE = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="3.5" cy="8" r="1.2" fill="currentColor"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="12.5" cy="8" r="1.2" fill="currentColor"/></svg>`;
+
 function detectLang() {
 	try {
 		const saved = localStorage.getItem("rb-lang");
@@ -169,49 +151,19 @@ try {
 document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
 const t = (key) => DICT[lang][key];
 
-async function toggleLang() {
-	lang = lang === "zh" ? "en" : "zh";
-	manualLangOverride = true;
-	document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
-	try {
-		localStorage.setItem("rb-lang", lang);
-	} catch {}
-	playSound("tick");
-	if (state.sessionId) {
-		await loadSession(state.sessionId);
-	} else {
-		await loadSessionsList();
-		render();
-	}
-}
-
-const ICONS = {
-	menu: `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
-	search: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><circle cx="7.2" cy="7.2" r="4.7" stroke="currentColor" stroke-width="1.4"/><path d="M10.8 10.8l3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
-	sun: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="3" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>`,
-	moon: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M13 9.7A5.2 5.2 0 0 1 6.3 3a5.4 5.4 0 1 0 6.7 6.7Z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>`,
-	soundOn: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M3 6.2h2.6L9 3.4v9.2L5.6 9.8H3V6.2Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M11.3 5.7a3.2 3.2 0 0 1 0 4.6M13 4a5.6 5.6 0 0 1 0 8" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>`,
-	soundOff: `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M3 6.2h2.6L9 3.4v9.2L5.6 9.8H3V6.2Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/><path d="M11.5 6.2l3 3.6M14.5 6.2l-3 3.6" stroke="currentColor" stroke-width="1.35" stroke-linecap="round"/></svg>`,
-	comment: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3 3.5h10a1 1 0 0 1 1 1v6.2a1 1 0 0 1-1 1H6.3L3.2 14v-2.3H3a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1Z" stroke="currentColor" stroke-width="1.35" stroke-linejoin="round"/></svg>`,
-	check: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M3.2 8.4l3.1 3.1L13 4.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-	download: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 2.5v7.8M5 7.7l3 3 3-3M2.8 12.8h10.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
-	copy: `<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="5.2" y="5.2" width="8.3" height="8.3" rx="1.8" stroke="currentColor" stroke-width="1.35"/><path d="M10.8 5.2V3.8A1.3 1.3 0 0 0 9.5 2.5H3.8a1.3 1.3 0 0 0-1.3 1.3v5.7a1.3 1.3 0 0 0 1.3 1.3h1.4" stroke="currentColor" stroke-width="1.35"/></svg>`,
-};
-
 const state = {
 	sessions: [],
 	sessionId: null,
 	session: null,
 	activeSectionId: null,
-	openComposers: new Set(),
+	openThreads: new Set(),
 	drafts: new Map(),
 	expandedResolved: new Set(),
 	focusedProposalIdx: -1,
-	drawerOpen: false,
+	menuOpen: false,
 	cmdOpen: false,
 	cmdQuery: "",
 	cmdIndex: 0,
-	liveConnected: false,
 	knownAgentMsgIds: new Set(),
 	initializedMsgTracking: false,
 };
@@ -234,12 +186,12 @@ function toast(text) {
 }
 
 function whisper(text = t("saved")) {
-	const el = document.getElementById("rb-sync-whisper");
+	const el = document.getElementById("rb-whisper");
 	if (!el) return;
 	el.textContent = text;
 	el.classList.add("is-shown");
 	clearTimeout(whisperTimer);
-	whisperTimer = setTimeout(() => el.classList.remove("is-shown"), 2000);
+	whisperTimer = setTimeout(() => el.classList.remove("is-shown"), 2200);
 }
 
 function formatTime(iso) {
@@ -279,6 +231,7 @@ function toggleTheme() {
 	try {
 		localStorage.setItem("rb-theme", next ? "dark" : "light");
 	} catch {}
+	state.menuOpen = false;
 	playSound(next ? "toggleOff" : "toggleOn");
 	render();
 }
@@ -286,8 +239,26 @@ function toggleTheme() {
 function toggleSound() {
 	const next = !isSoundEnabled();
 	setSoundEnabled(next);
-	toast(next ? t("soundOn") : t("soundOff"));
+	state.menuOpen = false;
+	toast(next ? t("soundOnToast") : t("soundOffToast"));
 	render();
+}
+
+async function toggleLang() {
+	lang = lang === "zh" ? "en" : "zh";
+	manualLangOverride = true;
+	state.menuOpen = false;
+	document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+	try {
+		localStorage.setItem("rb-lang", lang);
+	} catch {}
+	playSound("tick");
+	if (state.sessionId) {
+		await loadSession(state.sessionId);
+	} else {
+		await loadSessionsList();
+		render();
+	}
 }
 
 // ── API Layer ─────────────────────────────────────────────────────────────────
@@ -353,7 +324,7 @@ function detectNewAgentReplies(session) {
 			if (m.author === "agent" && !state.knownAgentMsgIds.has(m.id)) {
 				state.knownAgentMsgIds.add(m.id);
 				if (state.initializedMsgTracking) {
-					newlyArrived.push({ label: th.anchorLabel || th.anchorId, sectionId: th.sectionId });
+					newlyArrived.push({ label: th.anchorLabel || th.anchorId });
 				}
 			}
 		}
@@ -366,11 +337,6 @@ function detectNewAgentReplies(session) {
 				? t("agentRepliedOne")(newlyArrived[0].label)
 				: t("agentRepliedMany")(newlyArrived.length),
 		);
-		const dot = document.querySelector(".rb-live-dot");
-		if (dot) {
-			dot.classList.add("is-pulse");
-			setTimeout(() => dot.classList.remove("is-pulse"), 450);
-		}
 	}
 }
 
@@ -392,7 +358,6 @@ async function loadSession(slug, { silent = false } = {}) {
 
 	const raw = await api(`/api/sessions/${encodeURIComponent(slug)}?lang=${encodeURIComponent(lang)}`);
 	const session = hydrateSession(raw);
-	// For single-language sessions, align UI chrome automatically to the document's language to prevent mixed-language UI
 	const supported = session.board?.locales || [];
 	if (supported.length === 1 && (supported[0] === "zh" || supported[0] === "en") && !manualLangOverride) {
 		lang = supported[0];
@@ -404,7 +369,7 @@ async function loadSession(slug, { silent = false } = {}) {
 	if (switching) {
 		state.knownAgentMsgIds.clear();
 		state.initializedMsgTracking = false;
-		state.openComposers.clear();
+		state.openThreads.clear();
 		state.focusedProposalIdx = -1;
 	}
 	detectNewAgentReplies(session);
@@ -417,11 +382,10 @@ async function loadSession(slug, { silent = false } = {}) {
 			state.activeSectionId = (session.sections.find((s) => s.ready !== false) || session.sections[0])?.id || null;
 		}
 	}
-	document.title = `${session.board.title || session.id} — ${t("boardTitle")}`;
+	document.title = `${session.board.title || session.id} · ${t("boardTitle")}`;
 
 	const nextSec = getActiveSection();
 	if (silent && !switching && prevSecId === nextSec?.id && prevMarkdown === nextSec?.markdown) {
-		// Surgical update: patch nav, votes, threads & footer without wiping the reading column!
 		patchLiveUpdates();
 	} else if (silent) {
 		renderPreservingFocus();
@@ -431,67 +395,35 @@ async function loadSession(slug, { silent = false } = {}) {
 }
 
 /**
- * Surgical live DOM patch: updates nav, progress, vote highlights, and unfocused comment threads
- * without touching SVG diagrams, scroll position, or active textareas.
+ * Surgical live DOM patch — zero page flash, preserves active typing & scroll.
  */
 function patchLiveUpdates() {
 	const session = state.session;
 	const sec = getActiveSection();
 	if (!session || !sec) return;
 
-	// 1. Sidebar progress numbers
-	const progDecided = document.getElementById("rb-prog-decided");
-	const progNotes = document.getElementById("rb-prog-notes");
-	if (progDecided) progDecided.textContent = `${session.summary.decidedProposals}/${session.summary.totalProposals}`;
-	if (progNotes) progNotes.textContent = String(session.summary.openThreads);
+	const stepsHost = document.getElementById("rb-steps");
+	if (stepsHost) stepsHost.innerHTML = renderStepPills(session, sec);
 
-	// 2. Sidebar nav items
-	const nav = document.getElementById("rb-nav-list");
-	if (nav) {
-		nav.innerHTML = `<div class="rb-fluid-pill" id="rb-fluid-pill"></div>${renderNavItems(session, sec)}`;
-		attachFluidHover();
-	}
-
-	// 3. Proposal vote selection highlights
 	const voteMap = session.votes?.votes || {};
 	for (const prop of sec.parsed?.proposals || []) {
 		const card = document.getElementById(prop.id);
 		if (!card) continue;
 		const selected = voteMap[prop.id]?.selected || [];
-		card.classList.toggle("is-decided", selected.length > 0);
 		card.querySelectorAll(".rb-opt[data-opt]").forEach((optBtn) => {
-			const isSel = selected.includes(optBtn.dataset.opt);
-			optBtn.classList.toggle("is-selected", isSel);
-			const head = optBtn.querySelector(".rb-opt-head");
-			if (head) {
-				let chosen = head.querySelector(".rb-chosen");
-				if (isSel && !chosen) {
-					chosen = document.createElement("span");
-					chosen.className = "rb-chosen";
-					chosen.textContent = t("selected");
-					head.appendChild(chosen);
-				} else if (!isSel && chosen) {
-					chosen.remove();
-				}
-			}
+			optBtn.classList.toggle("is-selected", selected.includes(optBtn.dataset.opt));
 		});
 	}
 
-	// 4. Thread hosts (skip any host where the user is actively typing!)
 	document.querySelectorAll("[data-thread-host]").forEach((host) => {
 		if (host.contains(document.activeElement)) return;
-		const secId = host.dataset.sec;
-		const anchorId = host.dataset.anchor;
-		const label = host.dataset.label || anchorId;
-		const embedded = host.dataset.embedded === "1";
-		host.innerHTML = renderThreadInner(secId, anchorId, label, { embedded });
+		host.innerHTML = renderThreadInner(host.dataset.sec, host.dataset.anchor, host.dataset.label, {
+			alwaysOpen: host.dataset.alwaysOpen === "1",
+		});
 	});
 
-	// 5. Section footer
-	const footerHost = document.getElementById("rb-section-footer-host");
-	if (footerHost) {
-		footerHost.innerHTML = renderSectionFooter(session, sec);
-	}
+	const footHost = document.getElementById("rb-foot-host");
+	if (footHost) footHost.innerHTML = renderSectionFooter(session, sec);
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────
@@ -501,14 +433,15 @@ async function toggleVote(proposal, optionKey) {
 	const sec = getActiveSection();
 	const voteMap = state.session.votes?.votes || {};
 	const current = Array.isArray(voteMap[proposal.id]?.selected) ? [...voteMap[proposal.id].selected] : [];
-	let next;
-	if (proposal.select === "multi") {
-		next = current.includes(optionKey) ? current.filter((k) => k !== optionKey) : [...current, optionKey];
-	} else {
-		next = current.includes(optionKey) ? [] : [optionKey];
-	}
+	const next =
+		proposal.select === "multi"
+			? current.includes(optionKey)
+				? current.filter((k) => k !== optionKey)
+				: [...current, optionKey]
+			: current.includes(optionKey)
+				? []
+				: [optionKey];
 
-	// Optimistic surgical update (zero flicker)
 	state.session.votes ??= { version: 1, votes: {} };
 	if (next.length === 0) delete state.session.votes.votes[proposal.id];
 	else state.session.votes.votes[proposal.id] = { sectionId: sec.id, selected: next, updatedAt: new Date().toISOString() };
@@ -523,7 +456,7 @@ async function toggleVote(proposal, optionKey) {
 		});
 		whisper();
 	} catch (err) {
-		toast(`Vote failed: ${err.message}`);
+		toast(err.message);
 		await loadSession(state.sessionId, { silent: true });
 	}
 }
@@ -541,13 +474,12 @@ async function submitComment(sectionId, anchorId, anchorLabel, body) {
 			body: { sectionId, anchorId, anchorLabel, body: trimmed, author: "human" },
 		});
 		whisper();
-		// Force update even if focus was inside the form we just submitted
 		document.activeElement?.blur?.();
 		await loadSession(state.sessionId, { silent: true });
 	} catch (err) {
 		state.drafts.set(key, trimmed);
-		state.openComposers.add(key);
-		toast(`Comment failed: ${err.message}`);
+		state.openThreads.add(key);
+		toast(err.message);
 		patchLiveUpdates();
 	}
 }
@@ -562,11 +494,11 @@ async function patchThread(threadKey, patch) {
 		whisper();
 		await loadSession(state.sessionId, { silent: true });
 	} catch (err) {
-		toast(`Update failed: ${err.message}`);
+		toast(err.message);
 	}
 }
 
-async function markSectionDoneAndCopy(sec) {
+async function toggleSectionDone(sec) {
 	if (!state.session || !sec) return;
 	const nextStatus = sec.status === "reviewed" ? "ready" : "reviewed";
 	try {
@@ -587,17 +519,18 @@ async function markSectionDoneAndCopy(sec) {
 				updated.needsReply,
 			);
 			const copied = await copyText(prompt);
-			toast(copied ? t("copiedHandoff") : t("reviewedBtn"));
+			whisper(copied ? t("copiedWhisper") : t("saved"));
 		} else {
 			playSound("tick");
-			toast(t("markedOpen"));
+			whisper();
 		}
 	} catch (err) {
-		toast(`Failed: ${err.message}`);
+		toast(err.message);
 	}
 }
 
 async function exportDecisions() {
+	state.menuOpen = false;
 	if (!state.sessionId) return;
 	try {
 		const res = await api(`/api/sessions/${encodeURIComponent(state.sessionId)}/export/decisions?lang=${encodeURIComponent(lang)}`, {
@@ -606,29 +539,28 @@ async function exportDecisions() {
 		playSound("success");
 		await copyText(res.markdown || "");
 		toast(t("exportedDecisions"));
+		render();
 	} catch (err) {
-		toast(`Export failed: ${err.message}`);
+		toast(err.message);
 	}
 }
 
 function downloadSnapshot() {
+	state.menuOpen = false;
 	if (!state.sessionId) return;
 	playSound("tick");
 	window.location.href = `/api/sessions/${encodeURIComponent(state.sessionId)}/export/snapshot?lang=${encodeURIComponent(lang)}`;
 	toast(t("downloadingSnapshot"));
+	render();
 }
 
 function selectSection(sectionId) {
 	const target = state.session?.sections?.find((s) => s.id === sectionId);
 	if (!target || target.ready === false) return;
-	if (state.activeSectionId === sectionId) {
-		state.drawerOpen = false;
-		render();
-		return;
-	}
+	if (state.activeSectionId === sectionId) return;
 	state.activeSectionId = sectionId;
 	state.focusedProposalIdx = -1;
-	state.drawerOpen = false;
+	state.menuOpen = false;
 	history.replaceState(null, "", `/${encodeURIComponent(state.sessionId)}#${encodeURIComponent(sectionId)}`);
 	playSound("tick");
 	render();
@@ -637,6 +569,7 @@ function selectSection(sectionId) {
 
 function openSession(slug) {
 	state.activeSectionId = null;
+	state.menuOpen = false;
 	history.pushState(null, "", `/${encodeURIComponent(slug)}`);
 	loadSession(slug);
 }
@@ -645,317 +578,302 @@ function goHome() {
 	state.sessionId = null;
 	state.session = null;
 	state.activeSectionId = null;
+	state.menuOpen = false;
 	history.pushState(null, "", "/");
 	document.title = t("boardTitle");
 	loadSessionsList().then(() => render());
 }
 
+// ── Group Markdown Blocks Into Clean Paper Cards (Claude Prototype Ergonomics) ─
+
+function groupSectionBlocks(blocks = []) {
+	const groups = [];
+	let currentCard = null;
+	let seenHeading = false;
+
+	const flushCard = () => {
+		if (currentCard && currentCard.blocks.length > 0) {
+			groups.push(currentCard);
+		}
+		currentCard = null;
+	};
+
+	for (const b of blocks) {
+		if (b.type === "title") {
+			flushCard();
+			groups.push({ kind: "title", block: b });
+			continue;
+		}
+		if (b.type === "hr") {
+			flushCard();
+			continue;
+		}
+		if (b.type === "heading" && b.level === 2) {
+			flushCard();
+			seenHeading = true;
+			groups.push({ kind: "heading", block: b });
+			currentCard = { kind: "card", id: b.id, label: b.text, blocks: [], explicitAnchor: false };
+			continue;
+		}
+		if (b.type === "proposal") {
+			flushCard();
+			groups.push({ kind: "proposal", block: b });
+			continue;
+		}
+		if (!seenHeading && b.type === "paragraph") {
+			groups.push({ kind: "lede", block: b });
+			continue;
+		}
+		if (!seenHeading && b.type === "metrics") {
+			groups.push({ kind: "facts", block: b });
+			continue;
+		}
+
+		// Attach block to current section card (or create a standalone card if before any ##)
+		if (!currentCard) {
+			currentCard = { kind: "card", id: b.id, label: b.label || b.id, blocks: [], explicitAnchor: true };
+		} else if (!currentCard.explicitAnchor && b.id && !b.id.startsWith("b-") && !b.id.startsWith("h-")) {
+			// Prefer explicit semantic anchor (e.g. <!-- #sync-topology-diagram -->) for card thread stability
+			currentCard.id = b.id;
+			currentCard.explicitAnchor = true;
+		}
+		currentCard.blocks.push(b);
+	}
+
+	flushCard();
+	return groups;
+}
+
 // ── Renderers ─────────────────────────────────────────────────────────────────
 
-function renderThreadInner(sectionId, anchorId, anchorLabel, { embedded = false } = {}) {
-	const key = `${sectionId}::${anchorId}`;
-	const thread = state.session?.comments?.threads?.[key];
-	const hasMessages = Boolean(thread?.messages?.length);
-	// Proposals always show the compact composer (0-click to comment!); regular blocks show when opened or has messages
-	const showThread = embedded || hasMessages || state.openComposers.has(key);
-	if (!showThread) return "";
-
-	const isResolved = thread?.status === "resolved";
-	const expanded = !isResolved || state.expandedResolved.has(key) || state.openComposers.has(key);
-	const draft = state.drafts.get(key) || "";
-
-	if (hasMessages && isResolved && !expanded) {
-		return `
-      <div class="rb-thread${embedded ? " is-embedded" : ""} is-resolved" data-thread="${escapeHtml(key)}">
-        <div class="rb-thread-bar">
-          <span>${t("resolved")} · ${thread.messages.length}</span>
-          <div class="rb-thread-bar-actions">
-            <button type="button" class="rb-btn rb-btn-ghost" style="height:24px;padding:0 8px;font-size:12px" data-action="expand-thread" data-key="${escapeHtml(key)}">${t("show")}</button>
-            <button type="button" class="rb-btn rb-btn-ghost" style="height:24px;padding:0 8px;font-size:12px" data-action="reopen-thread" data-key="${escapeHtml(key)}">${t("reopen")}</button>
-          </div>
-        </div>
-      </div>`;
-	}
-
-	const barHtml = hasMessages
-		? `<div class="rb-thread-bar">
-        <span>${isResolved ? t("resolved") : `${thread.messages.length}`}</span>
-        <div class="rb-thread-bar-actions">
-          <button type="button" class="rb-btn rb-btn-ghost" style="height:24px;padding:0 8px;font-size:12px" data-action="${isResolved ? "reopen-thread" : "resolve-thread"}" data-key="${escapeHtml(key)}">${isResolved ? t("reopen") : t("resolve")}</button>
-        </div>
-      </div>`
-		: "";
-
-	const msgsHtml = hasMessages
-		? `<div class="rb-msgs">${thread.messages
-				.map(
-					(m) => `
-      <div class="rb-msg rb-msg-${escapeHtml(m.author)}">
-        <div class="rb-msg-meta">
-          <span class="rb-msg-author">${m.author === "agent" ? t("agent") : t("you")}</span>
-          <div style="display:flex;align-items:center;gap:8px">
-            <span class="rb-msg-time">${formatTime(m.createdAt)}</span>
-            ${
-							m.author === "human"
-								? `<button type="button" class="rb-hint" style="font-size:11px" data-action="delete-msg" data-key="${escapeHtml(key)}" data-msg="${escapeHtml(m.id)}">${t("delete")}</button>`
-								: ""
-						}
-          </div>
-        </div>
-        <div class="rb-msg-body">${renderInline(m.body).replace(/\n/g, "<br>")}</div>
-      </div>`,
-				)
-				.join("")}</div>`
-		: "";
-
-	const placeholder = embedded ? t("commentPropPlaceholder") : t("commentBlockPlaceholder");
-	const composerHtml = `<form class="rb-composer" data-composer-key="${escapeHtml(key)}" data-sec="${escapeHtml(sectionId)}" data-anchor="${escapeHtml(anchorId)}" data-label="${escapeHtml(anchorLabel)}">
-      <textarea class="rb-textarea" rows="1" placeholder="${escapeHtml(placeholder)}" data-draft-key="${escapeHtml(key)}">${escapeHtml(draft)}</textarea>
-      <button type="submit" class="rb-btn rb-btn-primary rb-composer-send">${t("send")}</button>
-    </form>`;
-
-	return `<div class="rb-thread${embedded ? " is-embedded" : ""}${isResolved ? " is-resolved" : ""}" data-thread="${escapeHtml(key)}">${barHtml}${msgsHtml}${composerHtml}</div>`;
-}
-
-function renderThreadHost(sectionId, anchorId, anchorLabel, { embedded = false } = {}) {
-	return `<div data-thread-host="1" data-sec="${escapeHtml(sectionId)}" data-anchor="${escapeHtml(anchorId)}" data-label="${escapeHtml(anchorLabel)}" data-embedded="${embedded ? "1" : "0"}">${renderThreadInner(sectionId, anchorId, anchorLabel, { embedded })}</div>`;
-}
-
-function renderBlock(secId, block, proposalCounter) {
-	if (block.type === "title") {
-		return `<h1 class="rb-doc-title">${renderInline(block.text)}</h1>`;
-	}
-	if (block.type === "hr") {
-		return `<hr class="rb-hr" />`;
-	}
-
-	const key = `${secId}::${block.id}`;
-	const thread = state.session?.comments?.threads?.[key];
-	const count = thread?.messages?.length || 0;
-	const triggerBtn = `<button type="button" class="rb-block-trigger${count ? " has-thread" : ""}" title="${escapeHtml(t("comment"))}" data-action="open-composer" data-sec="${escapeHtml(secId)}" data-anchor="${escapeHtml(block.id)}" data-label="${escapeHtml(block.label || block.id)}">${ICONS.comment}</button>`;
-
-	let inner = "";
-	let extraClass = "";
-	let extraAttr = "";
-
-	switch (block.type) {
+function renderInnerBlock(b) {
+	switch (b.type) {
 		case "heading": {
-			const tag = `h${Math.min(4, Math.max(2, block.level))}`;
-			inner = `<${tag} id="${escapeHtml(block.id)}">${renderInline(block.text)}</${tag}>`;
-			break;
+			const tag = `h${Math.min(4, Math.max(3, b.level))}`;
+			return `<${tag}>${renderInline(b.text)}</${tag}>`;
 		}
 		case "paragraph":
-			inner = `<p>${renderInline(block.text)}</p>`;
-			break;
+			return `<p>${renderInline(b.text)}</p>`;
 		case "list": {
-			const tag = block.ordered ? "ol" : "ul";
-			inner = `<${tag}>${block.items.map((it) => `<li>${renderInline(it)}</li>`).join("")}</${tag}>`;
-			break;
+			const tag = b.ordered ? "ol" : "ul";
+			return `<${tag}>${b.items.map((it) => `<li>${renderInline(it)}</li>`).join("")}</${tag}>`;
 		}
 		case "blockquote":
-			inner = `<blockquote>${renderInline(block.text).replace(/\n/g, "<br>")}</blockquote>`;
-			break;
+			return `<blockquote>${renderInline(b.text).replace(/\n/g, "<br>")}</blockquote>`;
 		case "code":
-			inner = `<pre class="rb-code"><code>${escapeHtml(block.code)}</code></pre>`;
-			break;
+			return `<pre class="rb-code"><code>${escapeHtml(b.code)}</code></pre>`;
 		case "table": {
-			const th = block.headers.map((h) => `<th>${renderInline(h)}</th>`).join("");
-			const rows = block.rows
-				.map((r) => `<tr>${r.map((c) => `<td>${renderInline(c)}</td>`).join("")}</tr>`)
-				.join("");
-			inner = `<div class="rb-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table></div>`;
-			break;
+			const th = b.headers.map((h) => `<th>${renderInline(h)}</th>`).join("");
+			const rows = b.rows.map((r) => `<tr>${r.map((c) => `<td>${renderInline(c)}</td>`).join("")}</tr>`).join("");
+			return `<div class="rb-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${rows}</tbody></table></div>`;
 		}
-		case "metrics": {
-			const cards = block.items
-				.map(
-					(m) => `
-          <div class="rb-metric">
-            <div class="rb-metric-label">${escapeHtml(m.label || "")}</div>
-            <div class="rb-metric-value">${escapeHtml(m.value || "")}</div>
-            ${m.delta ? `<div class="rb-metric-delta rb-tone-${escapeHtml(m.tone || "neutral")}">${escapeHtml(m.delta)}</div>` : ""}
-          </div>`,
-				)
-				.join("");
-			inner = `<div class="rb-metrics">${cards}</div>`;
-			break;
-		}
+		case "metrics":
+			return renderFactsStrip(b.items);
 		case "callout":
-			inner = `
-        <div class="rb-callout rb-callout-${escapeHtml(block.tone)}">
-          ${block.title ? `<div class="rb-callout-title">${escapeHtml(block.title)}</div>` : ""}
-          <div class="rb-callout-body">${renderInline(block.body).replace(/\n/g, "<br>")}</div>
-        </div>`;
-			break;
+			return `<div class="rb-callout rb-callout-${escapeHtml(b.tone)}">${b.title ? `<div class="rb-callout-title">${escapeHtml(b.title)}</div>` : ""}<div class="rb-callout-body">${renderInline(b.body).replace(/\n/g, "<br>")}</div></div>`;
 		case "layers": {
-			const entriesHtml = block.entries
+			const html = b.entries
 				.map((e) => {
 					if (e.kind === "wire") {
-						return `<div class="rb-wire"><span>${escapeHtml(e.arrow)}</span>${e.label ? ` <code>${escapeHtml(e.label)}</code>` : ""}</div>`;
+						return `<div class="rb-wire">${escapeHtml(e.arrow)}${e.label ? ` <code>${escapeHtml(e.label)}</code>` : ""}</div>`;
 					}
 					const boxes = e.boxes
 						.map(
-							(b) =>
-								`<span class="rb-layer-box tone-${escapeHtml(b.tone)}">${escapeHtml(b.label)}${b.meta ? `<small>${escapeHtml(b.meta)}</small>` : ""}</span>`,
+							(bx) =>
+								`<span class="rb-layer-box tone-${escapeHtml(bx.tone)}">${escapeHtml(bx.label)}${bx.meta ? `<small>${escapeHtml(bx.meta)}</small>` : ""}</span>`,
 						)
 						.join("");
 					return `<div class="rb-layer">${e.name ? `<div class="rb-layer-name">${escapeHtml(e.name)}</div>` : ""}<div class="rb-layer-boxes">${boxes}</div></div>`;
 				})
 				.join("");
-			inner = `<div class="rb-layers">${entriesHtml}</div>`;
-			break;
+			return `<div class="rb-layers">${html}</div>`;
 		}
 		case "html":
-			inner = `<div class="rb-visual">${block.html}</div>`;
-			break;
-		case "proposal": {
-			const p = block.proposal;
-			const pIdx = proposalCounter.value++;
-			const voteMap = state.session?.votes?.votes || {};
-			const selected = voteMap[p.id]?.selected || [];
-			const isDecided = selected.length > 0;
-			if (pIdx === state.focusedProposalIdx) extraClass = " is-focused";
-			extraAttr = ` data-proposal-idx="${pIdx}" data-proposal-id="${escapeHtml(p.id)}"`;
-
-			const optsHtml = p.options
-				.map((o) => {
-					const isSel = selected.includes(o.key);
-					const isRec = (p.recommended || []).includes(o.key);
-					return `
-            <button type="button" class="rb-opt${isSel ? " is-selected" : ""}" data-action="vote" data-prop="${escapeHtml(p.id)}" data-opt="${escapeHtml(o.key)}">
-              <span class="rb-opt-key">${escapeHtml(o.key)}</span>
-              <span class="rb-opt-main">
-                <span class="rb-opt-head">
-                  <span class="rb-opt-title">${renderInline(o.title)}</span>
-                  ${isRec ? `<span class="rb-rec">${t("recommended")}</span>` : ""}
-                  ${isSel ? `<span class="rb-chosen">${t("selected")}</span>` : ""}
-                </span>
-                ${o.summary ? `<span class="rb-opt-summary" style="display:block">${renderInline(o.summary)}</span>` : ""}
-                ${
-									o.pros || o.cons
-										? `<span class="rb-opt-tradeoffs">${o.pros ? `<span class="rb-opt-pro">${renderInline(o.pros)}</span>` : ""}${o.cons ? `<span class="rb-opt-con">${renderInline(o.cons)}</span>` : ""}</span>`
-										: ""
-								}
-              </span>
-            </button>`;
-				})
-				.join("");
-
-			inner = `
-        <div class="rb-proposal${isDecided ? " is-decided" : ""}" id="${escapeHtml(p.id)}">
-          <div class="rb-prop-head">
-            <h3 class="rb-prop-title">${renderInline(p.title || p.id)}</h3>
-            <span class="rb-prop-meta">${p.select === "multi" ? t("multiSelect") : t("singleChoice")}</span>
-          </div>
-          ${
-						p.current || p.problem
-							? `<div class="rb-prop-context">${p.current ? `<div><strong>${t("current")}:</strong> ${renderInline(p.current)}</div>` : ""}${p.problem ? `<div><strong>${t("problem")}:</strong> ${renderInline(p.problem)}</div>` : ""}</div>`
-							: ""
-					}
-          <div class="rb-opts">${optsHtml}</div>
-          ${renderThreadHost(secId, p.id, block.label, { embedded: true })}
-        </div>`;
-			return `<div class="rb-block${extraClass}"${extraAttr}><div class="rb-block-inner">${inner}</div></div>`;
-		}
+			return `<div class="rb-visual">${b.html}</div>`;
 		default:
 			return "";
 	}
-
-	return `<div class="rb-block${extraClass}"${extraAttr}><div class="rb-block-inner">${inner}${triggerBtn}</div>${renderThreadHost(secId, block.id, block.label || block.id)}</div>`;
 }
 
-function renderNavItems(session, activeSec) {
-	return session.sections
-		.map((s) => {
-			const isPlanned = s.ready === false;
-			const active = !isPlanned && s.id === activeSec?.id;
-			const badge = isPlanned
-				? t("planned")
-				: s.proposalsCount
-					? `${s.decidedCount}/${s.proposalsCount}`
-					: s.openThreads
-						? `${s.openThreads}`
-						: "";
+function renderFactsStrip(items = []) {
+	return `<div class="rb-facts">${items
+		.map(
+			(m) => `
+      <span class="rb-fact tone-${escapeHtml(m.tone || "neutral")}">
+        ${m.label ? `<span class="rb-fact-label">${escapeHtml(m.label)}</span>` : ""}
+        <span class="rb-fact-val">${escapeHtml(m.value || "")}</span>
+        ${m.delta ? `<span class="rb-fact-delta">${escapeHtml(m.delta)}</span>` : ""}
+      </span>`,
+		)
+		.join("")}</div>`;
+}
+
+function renderThreadInner(sectionId, anchorId, anchorLabel, { alwaysOpen = false } = {}) {
+	const key = `${sectionId}::${anchorId}`;
+	const thread = state.session?.comments?.threads?.[key];
+	const hasMessages = Boolean(thread?.messages?.length);
+	const isResolved = thread?.status === "resolved";
+	const expanded = !isResolved || state.expandedResolved.has(key) || state.openThreads.has(key);
+
+	if (hasMessages && isResolved && !expanded) {
+		return `<div class="rb-thread">
+      <div class="rb-resolved-bar">
+        <span>${t("resolved")} · ${thread.messages.length}</span>
+        <div class="rb-resolved-actions">
+          <button type="button" class="rb-link-btn" data-action="expand-thread" data-key="${escapeHtml(key)}">${t("show")}</button>
+          <button type="button" class="rb-link-btn" data-action="reopen-thread" data-key="${escapeHtml(key)}">${t("reopen")}</button>
+        </div>
+      </div>
+    </div>`;
+	}
+
+	const shown = alwaysOpen || hasMessages || state.openThreads.has(key);
+	if (!shown) {
+		return `<div class="rb-thread">
+      <button type="button" class="rb-thread-toggle" data-action="open-thread" data-key="${escapeHtml(key)}">${t("addComment")}</button>
+    </div>`;
+	}
+
+	const draft = state.drafts.get(key) || "";
+	const msgsHtml = hasMessages
+		? `<div class="rb-msgs">${thread.messages
+				.map(
+					(m) => `
+        <div class="rb-msg rb-msg-${escapeHtml(m.author)}">
+          ${
+						m.author === "human"
+							? `<button type="button" class="rb-msg-del" data-action="delete-msg" data-key="${escapeHtml(key)}" data-msg="${escapeHtml(m.id)}">${t("delete")}</button>`
+							: ""
+					}
+          <span class="rb-msg-who">${m.author === "agent" ? t("agent") : t("you")} · ${formatTime(m.createdAt)}</span>${renderInline(m.body).replace(/\n/g, "<br>")}
+        </div>`,
+				)
+				.join("")}</div>`
+		: "";
+
+	const placeholder = alwaysOpen ? t("commentPropPlaceholder") : t("commentBlockPlaceholder");
+	const resolveFoot = hasMessages
+		? `<div class="rb-thread-foot"><button type="button" class="rb-link-btn" data-action="${isResolved ? "reopen-thread" : "resolve-thread"}" data-key="${escapeHtml(key)}">${isResolved ? t("reopen") : t("resolve")}</button></div>`
+		: "";
+
+	return `<div class="rb-thread">
+    ${msgsHtml}
+    <form class="rb-composer" data-composer-key="${escapeHtml(key)}" data-sec="${escapeHtml(sectionId)}" data-anchor="${escapeHtml(anchorId)}" data-label="${escapeHtml(anchorLabel)}">
+      <textarea class="rb-textarea" rows="1" placeholder="${escapeHtml(placeholder)}" data-draft-key="${escapeHtml(key)}">${escapeHtml(draft)}</textarea>
+      <button type="submit" class="rb-send-btn">${t("send")}</button>
+    </form>
+    ${resolveFoot}
+  </div>`;
+}
+
+function renderThreadHost(sectionId, anchorId, anchorLabel, { alwaysOpen = false } = {}) {
+	return `<div data-thread-host="1" data-sec="${escapeHtml(sectionId)}" data-anchor="${escapeHtml(anchorId)}" data-label="${escapeHtml(anchorLabel)}" data-always-open="${alwaysOpen ? "1" : "0"}">${renderThreadInner(sectionId, anchorId, anchorLabel, { alwaysOpen })}</div>`;
+}
+
+function renderProposalCard(secId, block, pIdx) {
+	const p = block.proposal;
+	const selected = state.session?.votes?.votes?.[p.id]?.selected || [];
+	const focused = pIdx === state.focusedProposalIdx;
+
+	const dlRows =
+		p.current || p.problem
+			? `<dl class="rb-prop-dl">
+          ${p.current ? `<dt>${t("current")}</dt><dd>${renderInline(p.current)}</dd>` : ""}
+          ${p.problem ? `<dt>${t("problem")}</dt><dd>${renderInline(p.problem)}</dd>` : ""}
+        </dl>`
+			: "";
+
+	const optsHtml = p.options
+		.map((o) => {
+			const isSel = selected.includes(o.key);
+			const isRec = (p.recommended || []).includes(o.key);
 			return `
-        <button type="button" class="rb-nav-item${active ? " is-active" : ""}${isPlanned ? " is-planned" : ""}" ${isPlanned ? "disabled" : ""} data-action="select-section" data-sec="${escapeHtml(s.id)}">
-          <span class="rb-nav-dot status-${escapeHtml(s.status)}"></span>
-          <span class="rb-nav-label">${escapeHtml(s.title)}</span>
-          ${badge ? `<span class="rb-nav-count${s.needsReply ? " has-unread" : ""}">${escapeHtml(badge)}</span>` : ""}
+        <button type="button" class="rb-opt${isSel ? " is-selected" : ""}" data-action="vote" data-prop="${escapeHtml(p.id)}" data-opt="${escapeHtml(o.key)}">
+          <span class="rb-opt-key">${escapeHtml(o.key)}</span>
+          <span class="rb-opt-main">
+            <span class="rb-opt-head">
+              <span class="rb-opt-title">${renderInline(o.title)}</span>
+              ${isRec ? `<span class="rb-rec">${t("recommended")}</span>` : ""}
+            </span>
+            ${o.summary ? `<span class="rb-opt-summary">${renderInline(o.summary)}</span>` : ""}
+            ${
+							o.pros || o.cons
+								? `<span class="rb-opt-tradeoffs">${o.pros ? `<span class="rb-opt-pro">${renderInline(o.pros)}</span>` : ""}${o.cons ? `<span class="rb-opt-con">${renderInline(o.cons)}</span>` : ""}</span>`
+								: ""
+						}
+          </span>
         </button>`;
+		})
+		.join("");
+
+	return `<section class="rb-card rb-prop${focused ? " is-focused" : ""}" id="${escapeHtml(p.id)}" data-proposal-idx="${pIdx}">
+    <h3 class="rb-prop-title">${renderInline(p.title || p.id)}</h3>
+    ${dlRows}
+    <div class="rb-opts">${optsHtml}</div>
+    ${renderThreadHost(secId, p.id, block.label, { alwaysOpen: true })}
+  </section>`;
+}
+
+function renderStepPills(session, activeSec) {
+	return session.sections
+		.map((s, idx) => {
+			const planned = s.ready === false;
+			const active = !planned && s.id === activeSec?.id;
+			const done = s.status === "reviewed" || s.status === "approved";
+			return `<button type="button" class="rb-step${active ? " is-active" : ""}${planned ? " is-planned" : ""}" ${planned ? "disabled" : ""} data-action="select-section" data-sec="${escapeHtml(s.id)}">
+        <span>${idx + 1}. ${escapeHtml(s.title)}</span>
+        ${done ? `<span class="rb-step-check">✓</span>` : ""}
+      </button>`;
 		})
 		.join("");
 }
 
 function renderSectionFooter(session, sec) {
 	if (!sec) return "";
-	const secIdx = session.sections.findIndex((s) => s.id === sec.id);
-	const nextSec = session.sections.slice(secIdx + 1).find((s) => s.ready !== false) || null;
-	return `<footer class="rb-section-footer">
-    <div class="rb-footer-info">
-      <div class="rb-footer-title">${sec.status === "reviewed" ? t("reviewedTitle") : t("doneTitle")}</div>
-      <div class="rb-footer-sub">${sec.decidedCount}/${sec.proposalsCount} ${t("decided")} · ${sec.openThreads} ${t("openNotes")}</div>
-    </div>
-    <div class="rb-footer-actions">
-      <button type="button" class="rb-btn ${sec.status === "reviewed" ? "rb-btn-success" : "rb-btn-primary"}" data-action="mark-done">${sec.status === "reviewed" ? ICONS.check : ICONS.copy}<span>${sec.status === "reviewed" ? t("reviewedBtn") : t("doneBtn")}</span></button>
-      ${nextSec ? `<button type="button" class="rb-btn" data-action="select-section" data-sec="${escapeHtml(nextSec.id)}">${t("nextPrefix")}${escapeHtml(nextSec.title)} →</button>` : ""}
-    </div>
+	const isDone = sec.status === "reviewed" || sec.status === "approved";
+	const idx = session.sections.findIndex((s) => s.id === sec.id);
+	const nextSec = session.sections.slice(idx + 1).find((s) => s.ready !== false) || null;
+	return `<footer class="rb-foot">
+    <button type="button" class="rb-done-btn${isDone ? " is-done" : ""}" data-action="toggle-done">${isDone ? t("reviewedBtn") : t("doneBtn")}</button>
+    <span>${t("doneHint")}</span>
+    ${nextSec ? `<button type="button" class="rb-next-link" data-action="select-section" data-sec="${escapeHtml(nextSec.id)}">${t("nextPrefix")}${escapeHtml(nextSec.title)} →</button>` : ""}
   </footer>`;
 }
 
-function renderHome() {
-	const rows =
-		state.sessions.length > 0
-			? `<div class="rb-session-list">${state.sessions
-					.map(
-						(s) => `
-          <button type="button" class="rb-session-row" data-action="open-session" data-slug="${escapeHtml(s.id)}">
-            <div>
-              <div class="rb-session-title">${escapeHtml(s.title)}</div>
-              ${s.subtitle ? `<div class="rb-session-sub">${escapeHtml(s.subtitle)}</div>` : ""}
-            </div>
-            <div class="rb-session-stats">
-              <div>${s.summary.decidedProposals}/${s.summary.totalProposals} ${t("decided")}</div>
-              <div style="color:var(--pk-fg-3)">${s.summary.sectionsCount} ${t("sections")}</div>
-            </div>
-          </button>`,
-					)
-					.join("")}</div>`
-			: `<div class="rb-callout" style="margin-top:20px">
-          <div class="rb-callout-title">${t("emptySessionsTitle")}</div>
-          <div class="rb-callout-body">${t("emptySessionsBody")} <code>node scripts/cli.mjs init my-review</code></div>
-        </div>`;
-
-	appEl.innerHTML = `
-    <header class="rb-topbar">
-      <div class="rb-topbar-left">
-        <span class="rb-logo-mark">R</span>
-        <span style="font-weight:600;font-size:14px">${t("boardTitle")}</span>
-      </div>
-      <div class="rb-topbar-right">
-        <button type="button" class="rb-btn rb-btn-ghost" style="height:30px;padding:0 9px;font-size:12px" data-action="toggle-lang" title="${escapeHtml(t("langTitle"))}">${lang === "zh" ? "EN" : "中文"}</button>
-        <button type="button" class="rb-icon-btn${isSoundEnabled() ? " is-on" : ""}" data-action="toggle-sound" title="${escapeHtml(t("soundTitle"))}">${isSoundEnabled() ? ICONS.soundOn : ICONS.soundOff}</button>
-        <button type="button" class="rb-icon-btn" data-action="toggle-theme" title="${escapeHtml(t("themeTitle"))}">${isDark() ? ICONS.sun : ICONS.moon}</button>
-      </div>
-    </header>
-    <main class="rb-home">
-      <h1 class="rb-doc-title" style="margin-bottom:6px">${t("sessionsHeading")}</h1>
-      <p style="margin:0;color:var(--pk-fg-2)">${t("sessionsSub")}</p>
-      ${rows}
-    </main>
-  `;
+function renderOverflowMenu() {
+	if (!state.menuOpen) return "";
+	return `<div class="rb-menu" onclick="event.stopPropagation()">
+    ${
+			state.session
+				? `<button type="button" class="rb-menu-item" data-action="open-cmd"><span>${t("cmdOpen")}</span><span class="rb-menu-sub">⌘K</span></button>
+           <button type="button" class="rb-menu-item" data-action="export-decisions"><span>${t("exportDecisions")}</span><span class="rb-menu-sub">ADR</span></button>
+           <button type="button" class="rb-menu-item" data-action="download-snapshot"><span>${t("offlineSnapshot")}</span><span class="rb-menu-sub">.html</span></button>
+           <div class="rb-menu-sep"></div>`
+				: ""
+		}
+    <button type="button" class="rb-menu-item" data-action="toggle-lang"><span>${t("switchLang")}</span><span class="rb-menu-sub">${t("langBadge")}</span></button>
+    <button type="button" class="rb-menu-item" data-action="toggle-theme"><span>${isDark() ? t("themeLight") : t("themeDark")}</span><span class="rb-menu-sub">d</span></button>
+    <button type="button" class="rb-menu-item" data-action="toggle-sound"><span>${t("soundLabel")}</span><span class="rb-menu-sub">${isSoundEnabled() ? t("soundStateOn") : t("soundStateOff")}</span></button>
+    ${
+			state.session
+				? `<div class="rb-menu-sep"></div>
+           <button type="button" class="rb-menu-item" data-action="go-home"><span>${t("allSessions")}</span></button>`
+				: ""
+		}
+  </div>`;
 }
 
 function renderCommandPalette() {
 	if (!state.cmdOpen || !state.session) return "";
 	const q = state.cmdQuery.trim().toLowerCase();
+	const g = t("cmdGroups");
 	const items = [];
 
-	const g = t("cmdGroups");
-	for (const sec of state.session.sections) {
+	for (const [idx, sec] of state.session.sections.entries()) {
 		if (sec.ready === false) continue;
 		items.push({
 			group: g.sections,
-			label: sec.title,
+			label: `${idx + 1}. ${sec.title}`,
 			sub: t("statusLabels")[sec.status] || sec.status,
 			action: () => selectSection(sec.id),
 		});
@@ -976,9 +894,9 @@ function renderCommandPalette() {
 	items.push(
 		{ group: g.actions, label: t("exportDecisions"), sub: "ADR", action: exportDecisions },
 		{ group: g.actions, label: t("offlineSnapshot"), sub: ".html", action: downloadSnapshot },
-		{ group: g.actions, label: isDark() ? t("switchThemeLight") : t("switchThemeDark"), sub: "d", action: toggleTheme },
-		{ group: g.actions, label: isSoundEnabled() ? t("muteSound") : t("enableSound"), sub: "m", action: toggleSound },
-		{ group: g.actions, label: t("switchLang"), sub: "ZH/EN", action: toggleLang },
+		{ group: g.actions, label: `${t("switchLang")} → ${t("langBadge")}`, sub: "ZH/EN", action: toggleLang },
+		{ group: g.actions, label: isDark() ? t("themeLight") : t("themeDark"), sub: "d", action: toggleTheme },
+		{ group: g.actions, label: t("soundLabel"), sub: isSoundEnabled() ? t("soundStateOn") : t("soundStateOff"), action: toggleSound },
 		{ group: g.actions, label: t("allSessions"), sub: "/", action: goHome },
 	);
 
@@ -998,13 +916,58 @@ function renderCommandPalette() {
 		})
 		.join("");
 
-	return `
-    <div class="rb-overlay" data-action="close-cmd">
-      <div class="rb-cmd" onclick="event.stopPropagation()">
-        <input class="rb-cmd-input" id="rb-cmd-input" type="text" placeholder="${escapeHtml(t("cmdPlaceholder"))}" value="${escapeHtml(state.cmdQuery)}" autocomplete="off" />
-        <div class="rb-cmd-list">${listHtml || `<div style="padding:18px;text-align:center;color:var(--pk-fg-3)">${t("noMatches")}</div>`}</div>
+	return `<div class="rb-overlay" data-action="close-cmd">
+    <div class="rb-cmd" onclick="event.stopPropagation()">
+      <input class="rb-cmd-input" id="rb-cmd-input" type="text" placeholder="${escapeHtml(t("cmdPlaceholder"))}" value="${escapeHtml(state.cmdQuery)}" autocomplete="off" />
+      <div class="rb-cmd-list">${listHtml || `<div style="padding:18px;text-align:center;color:var(--pk-fg-3)">${t("noMatches")}</div>`}</div>
+    </div>
+  </div>`;
+}
+
+function renderHome() {
+	const rows =
+		state.sessions.length > 0
+			? `<div class="rb-session-list">${state.sessions
+					.map(
+						(s) => `
+          <button type="button" class="rb-session-row" data-action="open-session" data-slug="${escapeHtml(s.id)}">
+            <div>
+              <div class="rb-session-title">${escapeHtml(s.title)}</div>
+              ${s.subtitle ? `<div class="rb-session-sub">${escapeHtml(s.subtitle)}</div>` : ""}
+            </div>
+            <div class="rb-session-stats">
+              <div>${s.summary.decidedProposals}/${s.summary.totalProposals} ${t("decided")}</div>
+              <div style="color:var(--pk-fg-3)">${s.summary.sectionsCount} ${t("sections")}</div>
+            </div>
+          </button>`,
+					)
+					.join("")}</div>`
+			: `<div class="rb-card" style="margin-top:18px">
+          <div style="font-weight:600;margin-bottom:4px">${t("emptySessionsTitle")}</div>
+          <div style="color:var(--pk-fg-2);font-size:14px">${t("emptySessionsBody")} <code>node scripts/cli.mjs init my-review</code></div>
+        </div>`;
+
+	appEl.innerHTML = `
+    <header class="rb-top">
+      <div class="rb-top-inner">
+        <span class="rb-brand">${t("boardTitle")}</span>
+        <div style="flex:1"></div>
+        <div class="rb-top-right">
+          <div class="rb-more-wrap">
+            <button type="button" class="rb-icon-btn" data-action="toggle-menu" title="${escapeHtml(t("moreTitle"))}">${ICON_MORE}</button>
+            ${renderOverflowMenu()}
+          </div>
+        </div>
       </div>
-    </div>`;
+    </header>
+    <main class="rb-main">
+      <div class="rb-page">
+        <h1 class="rb-doc-title">${t("sessionsHeading")}</h1>
+        <p class="rb-lede">${t("sessionsSub")}</p>
+        ${rows}
+      </div>
+    </main>
+  `;
 }
 
 function render() {
@@ -1015,85 +978,50 @@ function render() {
 
 	const session = state.session;
 	const sec = getActiveSection();
-	const proposalCounter = { value: 0 };
-	const blocksHtml = sec
-		? sec.parsed.blocks.map((b) => renderBlock(sec.id, b, proposalCounter)).join("\n")
-		: `<div class="rb-callout"><div class="rb-callout-title">${t("waitingTitle")}</div><div class="rb-callout-body">${t("waitingBody")}</div></div>`;
+	let propSeq = 0;
+
+	const bodyHtml = sec
+		? groupSectionBlocks(sec.parsed.blocks)
+				.map((g) => {
+					if (g.kind === "title") return `<h1 class="rb-doc-title">${renderInline(g.block.text)}</h1>`;
+					if (g.kind === "lede") return `<p class="rb-lede">${renderInline(g.block.text)}</p>`;
+					if (g.kind === "facts") return renderFactsStrip(g.block.items);
+					if (g.kind === "heading") return `<h2 class="rb-sec-heading" id="${escapeHtml(g.block.id)}">${renderInline(g.block.text)}</h2>`;
+					if (g.kind === "proposal") return renderProposalCard(sec.id, g.block, propSeq++);
+					if (g.kind === "card") {
+						return `<section class="rb-card" id="${escapeHtml(g.id)}">
+              <div class="rb-card-body">${g.blocks.map(renderInnerBlock).join("\n")}</div>
+              ${renderThreadHost(sec.id, g.id, g.label, { alwaysOpen: false })}
+            </section>`;
+					}
+					return "";
+				})
+				.join("\n")
+		: `<div class="rb-card"><div style="font-weight:600;margin-bottom:4px">${t("waitingTitle")}</div><div style="color:var(--pk-fg-2)">${t("waitingBody")}</div></div>`;
 
 	appEl.innerHTML = `
-    <div class="rb-drawer-backdrop${state.drawerOpen ? " is-open" : ""}" data-action="close-drawer"></div>
-    <div class="rb-shell">
-      <aside class="rb-sidebar${state.drawerOpen ? " is-open" : ""}">
-        <div class="rb-brand">
-          <button type="button" class="rb-brand-btn" data-action="go-home" title="${t("allSessions")}">
-            <span class="rb-logo-mark">R</span>
-            <span class="rb-brand-meta">
-              <div class="rb-brand-title">${escapeHtml(session.board.title || session.id)}</div>
-              <div class="rb-brand-sub">${escapeHtml(session.id)}</div>
-            </span>
-          </button>
-          <span class="rb-live-dot${state.liveConnected ? " is-live" : ""}" title="${escapeHtml(state.liveConnected ? t("liveTooltip") : t("pollTooltip"))}"></span>
-        </div>
-
-        <div class="rb-progress-card">
-          <div class="rb-progress-stat">
-            <span class="rb-progress-num" id="rb-prog-decided">${session.summary.decidedProposals}/${session.summary.totalProposals}</span>
-            <span class="rb-progress-label">${t("decided")}</span>
-          </div>
-          <div class="rb-progress-stat" style="text-align:right">
-            <span class="rb-progress-num" id="rb-prog-notes">${session.summary.openThreads}</span>
-            <span class="rb-progress-label">${t("openNotes")}</span>
+    <header class="rb-top">
+      <div class="rb-top-inner">
+        <button type="button" class="rb-brand" data-action="go-home" title="${escapeHtml(t("allSessions"))}">${escapeHtml(session.board.title || session.id)}</button>
+        <nav class="rb-steps" id="rb-steps">${renderStepPills(session, sec)}</nav>
+        <div class="rb-top-right">
+          <span class="rb-whisper" id="rb-whisper"></span>
+          <div class="rb-more-wrap">
+            <button type="button" class="rb-icon-btn" data-action="toggle-menu" title="${escapeHtml(t("moreTitle"))}">${ICON_MORE}</button>
+            ${renderOverflowMenu()}
           </div>
         </div>
-
-        <nav class="rb-nav-list" id="rb-nav-list">
-          <div class="rb-fluid-pill" id="rb-fluid-pill"></div>
-          ${renderNavItems(session, sec)}
-        </nav>
-
-        <div class="rb-sidebar-footer">
-          <button type="button" class="rb-btn" style="width:100%;justify-content:flex-start" data-action="export-decisions">${ICONS.copy}<span>${t("exportDecisions")}</span></button>
-          <button type="button" class="rb-btn rb-btn-ghost" style="width:100%;justify-content:flex-start" data-action="download-snapshot">${ICONS.download}<span>${t("offlineSnapshot")}</span></button>
-        </div>
-      </aside>
-
-      <div class="rb-main">
-        <header class="rb-topbar">
-          <div class="rb-topbar-left">
-            <button type="button" class="rb-icon-btn rb-menu-btn" data-action="open-drawer" aria-label="Sections">${ICONS.menu}</button>
-            <span class="rb-crumb">${sec ? escapeHtml(sec.title) : escapeHtml(session.board.title)}</span>
-          </div>
-          <div class="rb-topbar-right">
-            <span class="rb-sync-whisper" id="rb-sync-whisper"></span>
-            <button type="button" class="rb-btn" data-action="open-cmd" title="${escapeHtml(t("cmdTitle"))}">
-              ${ICONS.search}
-              <span class="rb-kbd">⌘K</span>
-            </button>
-            <button type="button" class="rb-btn rb-btn-ghost" style="height:30px;padding:0 9px;font-size:12px" data-action="toggle-lang" title="${escapeHtml(t("langTitle"))}">${lang === "zh" ? "EN" : "中文"}</button>
-            <button type="button" class="rb-icon-btn${isSoundEnabled() ? " is-on" : ""}" data-action="toggle-sound" title="${escapeHtml(t("soundTitle"))}">${isSoundEnabled() ? ICONS.soundOn : ICONS.soundOff}</button>
-            <button type="button" class="rb-icon-btn" data-action="toggle-theme" title="${escapeHtml(t("themeTitle"))}">${isDark() ? ICONS.sun : ICONS.moon}</button>
-          </div>
-        </header>
-
-        <main class="rb-content-wrap">
-          ${
-						sec
-							? `<div class="rb-section-meta">
-                  <span class="rb-status-dot status-${escapeHtml(sec.status)}">${escapeHtml(t("statusLabels")[sec.status] || sec.status)}</span>
-                  <span>·</span>
-                  <span>${escapeHtml(t("revLabel")(sec.revision || 1))}</span>
-                </div>`
-							: ""
-					}
-          ${blocksHtml}
-          <div id="rb-section-footer-host">${renderSectionFooter(session, sec)}</div>
-        </main>
       </div>
-    </div>
+    </header>
+    <main class="rb-main">
+      <div class="rb-page">
+        ${bodyHtml}
+        <div id="rb-foot-host">${renderSectionFooter(session, sec)}</div>
+      </div>
+    </main>
     ${renderCommandPalette()}
   `;
 
-	attachFluidHover();
 	if (state.cmdOpen) {
 		const inp = document.getElementById("rb-cmd-input");
 		if (inp) {
@@ -1118,30 +1046,14 @@ function renderPreservingFocus() {
 	}
 }
 
-// ── PawKit Fluid Hover ────────────────────────────────────────────────────────
-
-function attachFluidHover() {
-	const nav = document.getElementById("rb-nav-list");
-	const pill = document.getElementById("rb-fluid-pill");
-	if (!nav || !pill) return;
-
-	nav.addEventListener("pointermove", (e) => {
-		const item = e.target.closest(".rb-nav-item");
-		if (!item || item.classList.contains("is-active") || item.classList.contains("is-planned")) {
-			pill.style.opacity = "0";
-			return;
-		}
-		pill.style.opacity = "1";
-		pill.style.height = `${item.offsetHeight}px`;
-		pill.style.transform = `translateY(${item.offsetTop}px)`;
-	});
-
-	nav.addEventListener("pointerleave", () => {
-		pill.style.opacity = "0";
-	});
-}
-
 // ── Event Delegation ──────────────────────────────────────────────────────────
+
+document.addEventListener("click", (e) => {
+	if (state.menuOpen && !e.target.closest(".rb-more-wrap")) {
+		state.menuOpen = false;
+		render();
+	}
+});
 
 appEl.addEventListener("click", (e) => {
 	const cmdBtn = e.target.closest("[data-cmd-idx]");
@@ -1169,12 +1081,9 @@ appEl.addEventListener("click", (e) => {
 		case "select-section":
 			selectSection(btn.dataset.sec);
 			break;
-		case "open-drawer":
-			state.drawerOpen = true;
-			render();
-			break;
-		case "close-drawer":
-			state.drawerOpen = false;
+		case "toggle-menu":
+			e.stopPropagation();
+			state.menuOpen = !state.menuOpen;
 			render();
 			break;
 		case "toggle-theme":
@@ -1187,6 +1096,7 @@ appEl.addEventListener("click", (e) => {
 			toggleLang();
 			break;
 		case "open-cmd":
+			state.menuOpen = false;
 			state.cmdOpen = true;
 			state.cmdQuery = "";
 			state.cmdIndex = 0;
@@ -1202,8 +1112,8 @@ appEl.addEventListener("click", (e) => {
 		case "download-snapshot":
 			downloadSnapshot();
 			break;
-		case "mark-done":
-			markSectionDoneAndCopy(getActiveSection());
+		case "toggle-done":
+			toggleSectionDone(getActiveSection());
 			break;
 		case "vote": {
 			const sec = getActiveSection();
@@ -1211,18 +1121,17 @@ appEl.addEventListener("click", (e) => {
 			if (prop) toggleVote(prop, btn.dataset.opt);
 			break;
 		}
-		case "open-composer": {
-			const key = `${btn.dataset.sec}::${btn.dataset.anchor}`;
-			state.openComposers.add(key);
+		case "open-thread": {
+			const key = btn.dataset.key;
+			state.openThreads.add(key);
 			state.expandedResolved.add(key);
 			patchLiveUpdates();
-			const ta = document.querySelector(`textarea[data-draft-key="${CSS.escape(key)}"]`);
-			ta?.focus();
+			document.querySelector(`textarea[data-draft-key="${CSS.escape(key)}"]`)?.focus();
 			break;
 		}
 		case "resolve-thread":
 			state.expandedResolved.delete(btn.dataset.key);
-			state.openComposers.delete(btn.dataset.key);
+			state.openThreads.delete(btn.dataset.key);
 			patchThread(btn.dataset.key, { status: "resolved" });
 			break;
 		case "reopen-thread":
@@ -1243,7 +1152,6 @@ appEl.addEventListener("input", (e) => {
 	const ta = e.target.closest("textarea[data-draft-key]");
 	if (ta) {
 		state.drafts.set(ta.dataset.draftKey, ta.value);
-		// Auto-grow single-row textarea cleanly up to 180px
 		ta.style.height = "auto";
 		ta.style.height = `${Math.min(180, Math.max(36, ta.scrollHeight))}px`;
 		return;
@@ -1272,12 +1180,13 @@ appEl.addEventListener("keydown", (e) => {
 	}
 });
 
-// ── Global Keyboard Shortcuts ─────────────────────────────────────────────────
+// ── Keyboard Shortcuts (Invisible Power) ──────────────────────────────────────
 
 window.addEventListener("keydown", (e) => {
 	if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
 		if (!state.session) return;
 		e.preventDefault();
+		state.menuOpen = false;
 		state.cmdOpen = !state.cmdOpen;
 		state.cmdQuery = "";
 		state.cmdIndex = 0;
@@ -1310,11 +1219,9 @@ window.addEventListener("keydown", (e) => {
 	}
 
 	const inInput = ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName);
-	if (e.key === "Escape") {
-		if (state.drawerOpen) {
-			state.drawerOpen = false;
-			render();
-		}
+	if (e.key === "Escape" && state.menuOpen) {
+		state.menuOpen = false;
+		render();
 		return;
 	}
 	if (inInput || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1366,7 +1273,6 @@ window.addEventListener("keydown", (e) => {
 // ── Live Sync (SSE + Gentle Fallback) ─────────────────────────────────────────
 
 function connectLiveSync() {
-	let es = null;
 	let fallbackTimer = null;
 
 	const refreshNow = () => {
@@ -1380,15 +1286,12 @@ function connectLiveSync() {
 	};
 
 	try {
-		es = new EventSource("/api/events");
+		const es = new EventSource("/api/events");
 		es.addEventListener("connected", () => {
-			state.liveConnected = true;
 			if (fallbackTimer) {
 				clearInterval(fallbackTimer);
 				fallbackTimer = null;
 			}
-			const dot = document.querySelector(".rb-live-dot");
-			dot?.classList.add("is-live");
 		});
 		es.addEventListener("change", (ev) => {
 			try {
@@ -1399,11 +1302,7 @@ function connectLiveSync() {
 			} catch {}
 			refreshNow();
 		});
-		es.onerror = () => {
-			state.liveConnected = false;
-			document.querySelector(".rb-live-dot")?.classList.remove("is-live");
-			startFallback();
-		};
+		es.onerror = () => startFallback();
 	} catch {
 		startFallback();
 	}
