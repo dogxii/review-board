@@ -84,9 +84,12 @@ def load_session(root: Path, slug: str) -> dict:
             continue
         rel = item.get("file") or f"sections/{sid}.md"
         p = (sdir / rel).resolve()
-        if str(p).startswith(str(sdir) + os.sep) and p.exists():
-            seen.add(sid)
-            entries.append((sid, item.get("title") or "", rel, p))
+        if not str(p).startswith(str(sdir) + os.sep):
+            continue
+        exists = p.exists()
+        ready = False if item.get("ready") is False else exists
+        seen.add(sid)
+        entries.append((sid, item.get("title") or "", rel, p, exists, ready))
 
     if sec_dir.exists():
         for p in sorted(sec_dir.iterdir(), key=lambda x: x.name):
@@ -96,13 +99,13 @@ def load_session(root: Path, slug: str) -> dict:
             if sid in seen:
                 continue
             seen.add(sid)
-            entries.append((sid, "", f"sections/{p.name}", p))
+            entries.append((sid, "", f"sections/{p.name}", p, True, True))
 
     sec_states = state.get("sections", {})
     threads = comments.get("threads", {})
     sections = []
-    for sid, title, rel, p in entries:
-        raw = p.read_text("utf-8")
+    for sid, title, rel, p, exists, ready in entries:
+        raw = p.read_text("utf-8") if (exists and ready) else ""
         if not title:
             m = re.search(r"^#\s+(.+)$", raw, re.M)
             title = m.group(1).strip() if m else sid
@@ -117,8 +120,9 @@ def load_session(root: Path, slug: str) -> dict:
                 "id": sid,
                 "title": title,
                 "file": rel,
-                "updatedAt": datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat().replace("+00:00", "Z"),
-                "status": st.get("status", "ready"),
+                "ready": ready,
+                "updatedAt": datetime.fromtimestamp(p.stat().st_mtime, timezone.utc).isoformat().replace("+00:00", "Z") if exists else None,
+                "status": st.get("status", "ready") if ready else "planned",
                 "revision": st.get("revision", 1),
                 "openThreads": sec_open,
                 "needsReply": sec_needs,

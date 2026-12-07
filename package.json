@@ -1,6 +1,6 @@
 {
   "name": "review-board",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Visual alignment and decision boards for coding agents. 100% local, zero dependencies, PawKit-crafted UI.",
   "type": "module",
   "license": "MIT",

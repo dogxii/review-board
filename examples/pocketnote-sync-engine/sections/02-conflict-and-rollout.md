@@ -2,6 +2,28 @@
 
 Once delta transport is settled, we need a predictable conflict policy and a low-risk migration path for existing clients running `v2.x`.
 
+## Layered Write & Compatibility Pipeline
+
+<!-- #rollout-layers -->
+```layers
+[Client Apps]
+- Web & Desktop (v3 delta) !accent
+- Mobile iOS / Android (v2 legacy · 28% share) !hot
+
+--> unified write boundary
+
+[API Compatibility Layer]
+- POST /v2/sync/push (block HLC) !accent
+- Legacy /v1/notes adapter (keep ~6w)
+
+--> serialized per-note op-log
+
+[Storage & Merge Engine]
+- Postgres Op-Log (append-only) !good
+- Block HLC Merger (93% auto-merge)
+- Conflict Copy Generator (7% same-block)
+```
+
 ## Measured Conflict Profile
 
 <!-- #conflict-table -->

@@ -87,8 +87,9 @@ export function loadSessionSections(sessionDir, board) {
 		const rel = entry.file || `sections/${entry.id}.md`;
 		const abs = path.resolve(sessionDir, rel);
 		if (!abs.startsWith(path.resolve(sessionDir) + path.sep)) continue;
-		if (!fs.existsSync(abs)) continue;
-		const item = { id: entry.id, title: entry.title || "", file: rel, absPath: abs };
+		const exists = fs.existsSync(abs);
+		const ready = entry.ready === false ? false : exists;
+		const item = { id: entry.id, title: entry.title || "", file: rel, absPath: abs, exists, ready };
 		byId.set(entry.id, item);
 		ordered.push(item);
 	}
@@ -104,13 +105,24 @@ export function loadSessionSections(sessionDir, board) {
 			if (byId.has(id)) continue;
 			const rel = `sections/${fname}`;
 			const abs = path.join(sectionsDir, fname);
-			const item = { id, title: "", file: rel, absPath: abs };
+			const item = { id, title: "", file: rel, absPath: abs, exists: true, ready: true };
 			byId.set(id, item);
 			ordered.push(item);
 		}
 	}
 
 	return ordered.map((sec) => {
+		if (!sec.exists || !sec.ready) {
+			return {
+				id: sec.id,
+				title: sec.title || sec.id.replace(/^\d+[-_]/, "").replace(/[-_]+/g, " "),
+				file: sec.file,
+				ready: false,
+				updatedAt: null,
+				raw: "",
+				parsed: { title: sec.title || "", headings: [], proposals: [], blocks: [] },
+			};
+		}
 		const raw = fs.readFileSync(sec.absPath, "utf8");
 		const stat = fs.statSync(sec.absPath);
 		const parsed = parseSectionMarkdown(raw);
@@ -119,6 +131,7 @@ export function loadSessionSections(sessionDir, board) {
 			id: sec.id,
 			title,
 			file: sec.file,
+			ready: true,
 			updatedAt: stat.mtime.toISOString(),
 			raw,
 			parsed,
@@ -189,8 +202,9 @@ export function loadSessionFull(rootDir, slug) {
 				id: s.id,
 				title: s.title,
 				file: s.file,
+				ready: s.ready,
 				updatedAt: s.updatedAt,
-				status: st.status || "ready",
+				status: s.ready ? st.status || "ready" : "planned",
 				revision: st.revision || 1,
 				proposalsCount: s.parsed.proposals.length,
 				decidedCount: secDecided,
@@ -393,6 +407,23 @@ export function generateSnapshotHtml(session, styleCssText = "") {
 			}
 			case "callout":
 				return `<div class="rb-block"><div class="rb-callout rb-callout-${escapeHtml(block.tone)}">${block.title ? `<div class="rb-callout-title">${escapeHtml(block.title)}</div>` : ""}<div class="rb-callout-body">${renderInline(block.body).replace(/\n/g, "<br>")}</div></div>${renderThread(secId, block.id)}</div>`;
+			case "layers": {
+				const entriesHtml = block.entries
+					.map((e) => {
+						if (e.kind === "wire") {
+							return `<div class="rb-wire"><span>${escapeHtml(e.arrow)}</span>${e.label ? ` <code>${escapeHtml(e.label)}</code>` : ""}</div>`;
+						}
+						const boxes = e.boxes
+							.map(
+								(b) =>
+									`<span class="rb-layer-box tone-${escapeHtml(b.tone)}">${escapeHtml(b.label)}${b.meta ? `<small>${escapeHtml(b.meta)}</small>` : ""}</span>`,
+							)
+							.join("");
+						return `<div class="rb-layer">${e.name ? `<div class="rb-layer-name">${escapeHtml(e.name)}</div>` : ""}<div class="rb-layer-boxes">${boxes}</div></div>`;
+					})
+					.join("");
+				return `<div class="rb-block"><div class="rb-layers">${entriesHtml}</div>${renderThread(secId, block.id)}</div>`;
+			}
 			case "html":
 				return `<div class="rb-block"><div class="rb-visual">${block.html}</div>${renderThread(secId, block.id)}</div>`;
 			case "proposal": {

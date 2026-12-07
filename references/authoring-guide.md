@@ -97,7 +97,46 @@ Every mutation carries a monotonic Lamport clock and a client-generated idempote
 
 ---
 
-## 6. Inline SVG Diagrams (Auto Light & Dark Mode)
+## 6. Declarative Layer Diagrams (` ```layers `) — Zero Coordinate Math
+
+Prefer ` ```layers ` for most architecture and system-boundary diagrams. It wraps cleanly on desktop, split-screen, and mobile without hand-calculating SVG coordinates:
+
+````markdown
+```layers
+[Client · Local-First]
+- SQLite WAL Store (4,200/s) !good
+- Outbox Queue (lost on crash) !hot
+
+--> batched POST / SSE delta
+
+[Sync Gateway]
+- POST /v2/sync/push !accent
+- GET /v2/sync/stream !accent
+```
+````
+
+- `[Layer Name]` opens a new horizontal layer card.
+- `- Component (optional metric)` adds a chip. Optional trailing tone tags: `!hot` (amber bottleneck), `!accent` (blue proposed change), `!good` (green healthy/keep).
+- `--> label`, `<-> label`, or `↓ label` draws a centered connector wire between layers.
+
+---
+
+## 7. Planned Roadmap Sections (`ready: false`)
+
+When pacing a multi-part review, list the entire planned outline in `board.json` up front and mark unwritten sections `"ready": false` so the human immediately sees the full scope while focusing only on the current block:
+
+```json
+{
+  "sections": [
+    { "id": "01-overview", "title": "System Overview", "file": "sections/01-overview.md" },
+    { "id": "02-storage", "title": "Storage Migration", "ready": false }
+  ]
+}
+```
+
+---
+
+## 8. Inline SVG Diagrams (Auto Light & Dark Mode)
 
 Use PawKit CSS variables inside inline `<svg>` so diagrams stay crisp in both themes with zero external dependencies:
 

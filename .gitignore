@@ -1,8 +1,10 @@
 .DS_Store
 .review-board/
+.server.json
 *.log
 node_modules/
 dist/
 __pycache__/
 *.pyc
+
 

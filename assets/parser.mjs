@@ -237,6 +237,68 @@ function stripQuotes(s) {
 }
 
 /**
+ * Parse declarative ```layers architecture diagrams:
+ *   [Layer Name]
+ *   - Component Name (optional meta) !hot | !accent | !good
+ *   --> wire label
+ */
+export function parseLayersBlock(raw) {
+	const entries = [];
+	let currentLayer = null;
+
+	for (const rawLine of raw.split(/\r?\n/)) {
+		const line = rawLine.trim();
+		if (!line) continue;
+
+		// Connector / wire: --> label | <-> label | ↓ label | ↑ label
+		const wireMatch = line.match(/^(-->|<->|<--|↓|↑|↕)\s*(.*)$/);
+		if (wireMatch) {
+			currentLayer = null;
+			entries.push({
+				kind: "wire",
+				arrow: wireMatch[1] === "-->" ? "↓" : wireMatch[1] === "<->" ? "↕" : wireMatch[1] === "<--" ? "↑" : wireMatch[1],
+				label: wireMatch[2].trim(),
+			});
+			continue;
+		}
+
+		// Layer header: [Layer Name]
+		const headerMatch = line.match(/^\[(.+)\]$/);
+		if (headerMatch) {
+			currentLayer = { kind: "layer", name: headerMatch[1].trim(), boxes: [] };
+			entries.push(currentLayer);
+			continue;
+		}
+
+		// Box item: - Name (meta) !hot
+		const itemMatch = line.match(/^-\s+(.+)$/);
+		if (itemMatch) {
+			if (!currentLayer) {
+				currentLayer = { kind: "layer", name: "", boxes: [] };
+				entries.push(currentLayer);
+			}
+			let text = itemMatch[1].trim();
+			let tone = "neutral";
+			const toneMatch = text.match(/\s+!(hot|warn|accent|good|keep)\s*$/i);
+			if (toneMatch) {
+				const t = toneMatch[1].toLowerCase();
+				tone = t === "warn" ? "hot" : t === "keep" ? "good" : t;
+				text = text.slice(0, toneMatch.index).trim();
+			}
+			let meta = "";
+			const metaMatch = text.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+			if (metaMatch && metaMatch[1].trim()) {
+				text = metaMatch[1].trim();
+				meta = metaMatch[2].trim();
+			}
+			currentLayer.boxes.push({ label: text, meta, tone });
+		}
+	}
+
+	return entries;
+}
+
+/**
  * Parse a full Markdown section into structured blocks + metadata.
  * Returns:
  *   {
@@ -329,6 +391,14 @@ export function parseSectionMarkdown(markdown = "") {
 					id: consumeAnchor(callout.title || callout.body),
 					label: callout.title || `Callout (${callout.tone})`,
 					...callout,
+				});
+			} else if (lang === "layers") {
+				const entries = parseLayersBlock(rawContent);
+				blocks.push({
+					type: "layers",
+					id: consumeAnchor(rawContent, "layers"),
+					label: "Architecture Layers",
+					entries,
 				});
 			} else if (lang === "proposal") {
 				proposalSeq++;

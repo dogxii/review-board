@@ -192,16 +192,32 @@ options:
 	}
 });
 
-test("example demo session loads cleanly with valid proposals and threads", async () => {
+test("example demo session loads cleanly with layers diagram and planned section", async () => {
 	const examplesRoot = path.join(PROJECT_DIR, "examples");
 	const srv = await startServer({ root: examplesRoot, port: 0, writeServerMeta: false });
 	try {
 		const res = await fetch(`${srv.url}/api/sessions/pocketnote-sync-engine`);
 		assert.equal(res.status, 200);
 		const data = await res.json();
-		assert.equal(data.sections.length, 2);
+		assert.equal(data.sections.length, 3);
+		assert.equal(data.sections[0].ready, true);
+		assert.equal(data.sections[1].ready, true);
+		assert.equal(data.sections[2].ready, false);
+		assert.equal(data.sections[2].status, "planned");
 		assert.equal(data.summary.totalProposals, 3);
 		assert.equal(data.summary.decidedProposals, 1);
+
+		const layersBlock = data.sections[1].parsed.blocks.find((b) => b.type === "layers");
+		assert.ok(layersBlock, "section 2 should parse declarative layers block");
+		assert.ok(layersBlock.entries.some((e) => e.kind === "wire"));
+		const firstLayer = layersBlock.entries.find((e) => e.kind === "layer");
+		assert.ok(firstLayer.boxes.some((b) => b.tone === "hot"));
+		assert.ok(firstLayer.boxes.some((b) => b.tone === "accent"));
+
+		// Verify offline snapshot includes rendered layers diagram
+		const snap = await fetch(`${srv.url}/api/sessions/pocketnote-sync-engine/export/snapshot`).then((r) => r.text());
+		assert.ok(snap.includes("rb-layers"));
+		assert.ok(snap.includes("rb-wire"));
 	} finally {
 		await srv.close();
 	}

@@ -51,9 +51,10 @@ node <SKILL_DIR>/scripts/cli.mjs serve --daemon --open <session-slug>
 `serve --daemon` automatically reuses an existing healthy server for the workspace and prints the local URL (e.g. `http://127.0.0.1:4789/<session-slug>`).
 
 ### Step 3 — Write One Section at a Time
-Write `.review-board/<session-slug>/sections/01-<topic>.md`.
+Outline all upcoming sections in `.review-board/<session-slug>/board.json` (marking unwritten blocks `"ready": false` so the human sees the full map), then write `.review-board/<session-slug>/sections/01-<topic>.md`.
 Read `<SKILL_DIR>/references/authoring-guide.md` for the exact syntax of:
 - ` ```metrics ` (evidence strip)
+- ` ```layers ` (zero-coordinate responsive architecture layer diagram — preferred over raw SVG!)
 - ` ```callout ` (`tone: keep | note | warn | risk`)
 - ` ```proposal ` (`id`, `title`, `select: single|multi`, `current`, `problem`, `recommended`, `options`)
 - Inline `<svg>` diagrams themed with PawKit CSS variables (`var(--pk-fg)`, `var(--pk-surface)`, `var(--pk-accent)`)

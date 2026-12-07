@@ -15,6 +15,11 @@
       "id": "02-conflict-and-rollout",
       "title": "Conflict Resolution & Rollout",
       "file": "sections/02-conflict-and-rollout.md"
+    },
+    {
+      "id": "03-storage-and-pr-plan",
+      "title": "Storage Migration & PR Plan",
+      "ready": false
     }
   ]
 }
