@@ -404,10 +404,7 @@ function patchLiveUpdates() {
 	if (!session || !sec) return;
 
 	const stepsHost = document.getElementById("rb-steps");
-	if (stepsHost) {
-		stepsHost.innerHTML = `<span class="rb-seg-pill" id="rb-seg-pill" aria-hidden="true"></span>${renderStepPills(session, sec)}`;
-		positionSegPill(false);
-	}
+	if (stepsHost) stepsHost.innerHTML = renderStepPills(session, sec);
 
 	const voteMap = session.votes?.votes || {};
 	for (const prop of sec.parsed?.proposals || []) {
@@ -824,10 +821,11 @@ function renderStepPills(session, activeSec) {
 		.map((s, idx) => {
 			const planned = s.ready === false;
 			const active = !planned && s.id === activeSec?.id;
-			const done = s.status === "reviewed" || s.status === "approved";
-			return `<button type="button" class="rb-step${active ? " is-active" : ""}${planned ? " is-planned" : ""}" ${planned ? "disabled" : ""} data-action="select-section" data-sec="${escapeHtml(s.id)}">
+			const done = !planned && (s.status === "reviewed" || s.status === "approved");
+			const ratio = !planned && !done && s.proposalsCount > 0 ? `${s.decidedCount}/${s.proposalsCount}` : "";
+			return `<button type="button" class="rb-step${active ? " is-active" : ""}${done ? " is-done" : ""}${planned ? " is-planned" : ""}" ${planned ? "disabled" : ""} data-action="select-section" data-sec="${escapeHtml(s.id)}">
         <span>${idx + 1}. ${escapeHtml(s.title)}</span>
-        ${done ? `<span class="rb-step-check">✓</span>` : ""}
+        ${done ? `<span class="rb-step-check">✓</span>` : ratio ? `<span class="rb-step-ratio">${ratio}</span>` : ""}
       </button>`;
 		})
 		.join("");
@@ -1009,10 +1007,7 @@ function render() {
       <div class="rb-top-inner">
         <button type="button" class="rb-brand" data-action="go-home" title="${escapeHtml(t("allSessions"))}">${escapeHtml(session.board.title || session.id)}</button>
         <div class="rb-steps-scroll">
-          <nav class="rb-steps" id="rb-steps">
-            <span class="rb-seg-pill" id="rb-seg-pill" aria-hidden="true"></span>
-            ${renderStepPills(session, sec)}
-          </nav>
+          <nav class="rb-steps" id="rb-steps">${renderStepPills(session, sec)}</nav>
         </div>
         <div class="rb-top-right">
           <span class="rb-whisper" id="rb-whisper"></span>
@@ -1032,8 +1027,6 @@ function render() {
     ${renderCommandPalette()}
   `;
 
-	positionSegPill(true);
-
 	if (state.cmdOpen) {
 		const inp = document.getElementById("rb-cmd-input");
 		if (inp) {
@@ -1042,41 +1035,6 @@ function render() {
 		}
 	}
 }
-
-let lastPillRect = null;
-
-function positionSegPill(animate) {
-	const steps = document.getElementById("rb-steps");
-	const pill = document.getElementById("rb-seg-pill");
-	const active = steps?.querySelector(".rb-step.is-active");
-	if (!steps || !pill || !active) return;
-
-	const targetX = active.offsetLeft;
-	const targetW = active.offsetWidth;
-
-	if (animate && lastPillRect && (lastPillRect.x !== targetX || lastPillRect.w !== targetW)) {
-		pill.style.transition = "none";
-		pill.style.transform = `translateX(${lastPillRect.x}px)`;
-		pill.style.width = `${lastPillRect.w}px`;
-		pill.classList.add("is-ready");
-		// Force reflow then glide with PawKit spring
-		void pill.offsetWidth;
-		pill.style.transition = "";
-		pill.style.transform = `translateX(${targetX}px)`;
-		pill.style.width = `${targetW}px`;
-	} else {
-		pill.style.transition = "none";
-		pill.style.transform = `translateX(${targetX}px)`;
-		pill.style.width = `${targetW}px`;
-		pill.classList.add("is-ready");
-		requestAnimationFrame(() => {
-			pill.style.transition = "";
-		});
-	}
-	lastPillRect = { x: targetX, w: targetW };
-}
-
-window.addEventListener("resize", () => positionSegPill(false));
 
 function renderPreservingFocus() {
 	const active = document.activeElement;

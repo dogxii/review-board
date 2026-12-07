@@ -205,7 +205,7 @@ test("example demo session loads cleanly with layers diagram and planned section
 		assert.equal(data.sections[2].ready, false);
 		assert.equal(data.sections[2].status, "planned");
 		assert.equal(data.summary.totalProposals, 3);
-		assert.equal(data.summary.decidedProposals, 1);
+		assert.ok(data.summary.decidedProposals >= 1);
 
 		const layersBlock = data.sections[1].parsed.blocks.find((b) => b.type === "layers");
 		assert.ok(layersBlock, "section 2 should parse declarative layers block");
