@@ -300,6 +300,14 @@ button {
 	font-size: 12px;
 }
 
+.rb-step-dot {
+	width: 5px;
+	height: 5px;
+	border-radius: 999px;
+	background: var(--pk-accent);
+	flex-shrink: 0;
+}
+
 .rb-top-right {
 	display: flex;
 	align-items: center;

@@ -233,6 +233,25 @@ test("example demo session loads cleanly with layers diagram and planned section
 		assert.equal(enData.sections[0].title, "Transport & Data Flow");
 		assert.ok(enData.sections[0].markdown.includes("Polling Requests"));
 		assert.ok(enData.comments.threads["01-transport-and-flow::p-transport"].messages[0].body.includes("Option B looks right"));
+
+		// Verify second showcase (PR Walkthrough) in both locales
+		const prZh = await fetch(`${srv.url}/api/sessions/pr-482-streaming-auth?lang=zh`).then((r) => r.json());
+		assert.equal(prZh.sections.length, 2);
+		assert.equal(prZh.sections[1].status, "revised");
+		assert.equal(prZh.sections[1].revision, 2);
+		assert.equal(prZh.summary.totalProposals, 2);
+
+		const prEn = await fetch(`${srv.url}/api/sessions/pr-482-streaming-auth?lang=en`).then((r) => r.json());
+		assert.equal(prEn.board.title, "PR #482 Walkthrough: Streaming Auth Middleware");
+
+		// Verify generated GitHub Pages static bundle
+		const demoBundle = JSON.parse(fs.readFileSync(path.join(PROJECT_DIR, "docs/demo-data.json"), "utf8"));
+		assert.deepEqual(demoBundle.order.sort(), ["pocketnote-sync-engine", "pr-482-streaming-auth"]);
+		assert.ok(demoBundle.sessions["pocketnote-sync-engine"].zh);
+		assert.ok(demoBundle.sessions["pocketnote-sync-engine"].en);
+		assert.ok(demoBundle.sessions["pr-482-streaming-auth"].zh);
+		assert.ok(demoBundle.sessions["pr-482-streaming-auth"].en);
+		assert.ok(!JSON.stringify(demoBundle).includes("/Users/"), "static bundle must not leak local machine paths");
 	} finally {
 		await srv.close();
 	}

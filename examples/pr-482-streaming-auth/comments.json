@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "threads": {
+    "01-why-and-path::stream-lifecycle": {
+      "sectionId": "01-why-and-path",
+      "anchorId": "stream-lifecycle",
+      "anchorLabel": {
+        "zh": "一次长连接请求怎么走",
+        "en": "Streaming Request Lifecycle"
+      },
+      "status": "open",
+      "messages": [
+        {
+          "id": "m_pr_1",
+          "author": "human",
+          "body": {
+            "zh": "第 3 步按 `sessionId` 踢连接时，如果同一个用户开了 3 个浏览器标签页，会一起断开吗？",
+            "en": "In step 3, if a user has 3 browser tabs open under the same session, do all 3 drop together?"
+          },
+          "createdAt": "2026-12-07T07:45:00Z"
+        },
+        {
+          "id": "m_pr_2",
+          "author": "agent",
+          "body": {
+            "zh": "会的——连接注册表是 `Map<sessionId, Set<Socket>>`，吊销该会话时会遍历关闭这 3 个标签页的长连接；同时其他设备（不同 `sessionId`）不受影响。已在 `tests/auth-eviction.test.ts` 补了多标签页用例。",
+            "en": "Yes — the registry maps `Map<sessionId, Set<Socket>>`, so revoking a session closes all 3 tabs while leaving other devices (distinct `sessionId`) untouched. Added a multi-tab test in `tests/auth-eviction.test.ts`."
+          },
+          "createdAt": "2026-12-07T07:46:10Z"
+        }
+      ]
+    }
+  }
+}

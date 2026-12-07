@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "sections": {
+    "01-why-and-path": {
+      "status": "ready",
+      "revision": 1,
+      "updatedAt": "2026-12-07T07:30:00Z"
+    },
+    "02-risks-and-rollout": {
+      "status": "revised",
+      "revision": 2,
+      "updatedAt": "2026-12-07T07:48:00Z"
+    }
+  }
+}

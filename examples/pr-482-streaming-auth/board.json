@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "pr-482-streaming-auth",
+  "defaultLang": "zh",
+  "locales": ["zh", "en"],
+  "title": {
+    "zh": "PR #482 导读：流式鉴权中间件重构",
+    "en": "PR #482 Walkthrough: Streaming Auth Middleware"
+  },
+  "subtitle": {
+    "zh": "38 个文件改动前的高层导读：合并重复鉴权路径、消除长连接重复验签",
+    "en": "High-level guide before reading 38 changed files: unify auth paths and remove per-chunk verification"
+  },
+  "mode": "pr",
+  "createdAt": "2026-12-07T07:30:00Z",
+  "sections": [
+    {
+      "id": "01-why-and-path",
+      "title": {
+        "zh": "改动动机与请求链路",
+        "en": "Why & Request Path"
+      },
+      "file": {
+        "zh": "sections/01-why-and-path.zh.md",
+        "en": "sections/01-why-and-path.md"
+      }
+    },
+    {
+      "id": "02-risks-and-rollout",
+      "title": {
+        "zh": "风险边界与放量门禁",
+        "en": "Risks & Rollout Gates"
+      },
+      "file": {
+        "zh": "sections/02-risks-and-rollout.zh.md",
+        "en": "sections/02-risks-and-rollout.md"
+      }
+    }
+  ]
+}

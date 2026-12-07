@@ -1,0 +1,1318 @@
+/*
+ * Review Board — Authentic PawKit (ui.dogxi.me) visual craft.
+ * Quiet, soft, tactile. Layered with gray and shadow — never borders.
+ * Nested radius = outer - padding. One accent. Everything else is gray.
+ */
+
+:root {
+	color-scheme: light;
+	/* Exact PawKit light tokens */
+	--pk-bg: #f9f9fb;
+	--pk-stage: #ffffff;
+	--pk-surface: #ffffff;
+	--pk-raised: #ffffff;
+	--pk-fill: #f0f0f3;
+	--pk-fill-hover: #e7e8ed;
+	--pk-field: #f1f1f4;
+	--pk-field-hover: #e9eaef;
+	--pk-field-focus: #f1f1f4;
+
+	--pk-fg: #111113;
+	--pk-fg-2: #6e6e73;
+	--pk-fg-3: #a1a1a6;
+	--pk-on-accent: #ffffff;
+
+	--pk-accent: #0a7cff;
+	--pk-accent-soft: color-mix(in oklab, var(--pk-accent) 12%, transparent);
+	--pk-success: #30c25a;
+	--pk-success-soft: color-mix(in oklab, var(--pk-success) 13%, transparent);
+	--pk-warning: #ff9f0a;
+	--pk-warning-soft: color-mix(in oklab, var(--pk-warning) 14%, transparent);
+	--pk-danger: #ff3b30;
+	--pk-danger-soft: color-mix(in oklab, var(--pk-danger) 12%, transparent);
+
+	/* Hairline: inset list separators ONLY */
+	--pk-hairline: rgb(0 0 0 / 0.07);
+
+	/* Flat editorial surface elevation — calm, paper-flat reading */
+	--pk-shadow-card: 0 0 0 0.5px rgb(0 0 0 / 0.065), 0 1px 2px rgb(0 0 0 / 0.02);
+	--pk-shadow-pill: 0 0 0 0.5px rgb(0 0 0 / 0.06), 0 1px 2px rgb(0 0 0 / 0.05);
+	--pk-shadow-float:
+		0 0 0 0.5px rgb(0 0 0 / 0.06), 0 2px 4px rgb(0 0 0 / 0.04), 0 14px 40px -8px rgb(0 0 0 / 0.14);
+
+	/* Subtle cool vs warm message tints */
+	--rb-msg-human: #f1f2f7;
+	--rb-msg-agent: #f7f4ee;
+
+	--pk-ease: cubic-bezier(0.22, 1, 0.36, 1);
+	--pk-spring: linear(
+		0,
+		0.009,
+		0.035 2.1%,
+		0.141 4.4%,
+		0.723 12.9%,
+		0.938 16.7%,
+		1.017 19.4%,
+		1.067,
+		1.099 24.3%,
+		1.108 26%,
+		1.104 27.8%,
+		1.064 32.9%,
+		1.008 38.8%,
+		0.99 42.6%,
+		0.983 46.4%,
+		1.001 58.7%,
+		1
+	);
+
+	--pk-font-sans:
+		"InterVariable", "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC",
+		"Microsoft YaHei", sans-serif;
+	--pk-font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+.paper {
+	color-scheme: light;
+	/* Warm editorial book paper — gentle contrast for long reading */
+	--pk-bg: #f4f0e8;
+	--pk-stage: #fbf9f4;
+	--pk-surface: #fbf9f4;
+	--pk-raised: #fdfbf7;
+	--pk-fill: #ebe5d8;
+	--pk-fill-hover: #e2dacb;
+	--pk-field: #eee8dc;
+	--pk-field-hover: #e6dfd1;
+	--pk-field-focus: #f6f2e8;
+
+	--pk-fg: #231f1a;
+	--pk-fg-2: #6c6458;
+	--pk-fg-3: #9a9182;
+
+	--pk-accent: #2b63c9;
+	--pk-accent-soft: color-mix(in oklab, var(--pk-accent) 11%, transparent);
+	--pk-success: #2a8f49;
+	--pk-hairline: rgb(56 44 26 / 0.09);
+
+	--pk-shadow-card: 0 0 0 0.5px rgb(56 44 26 / 0.09), 0 1px 2px rgb(56 44 26 / 0.025);
+	--pk-shadow-pill: 0 0 0 0.5px rgb(56 44 26 / 0.09), 0 1px 2px rgb(56 44 26 / 0.05);
+	--pk-shadow-float:
+		0 0 0 0.5px rgb(56 44 26 / 0.1), 0 10px 30px -8px rgb(56 44 26 / 0.16);
+
+	--rb-msg-human: #eae7df;
+	--rb-msg-agent: #f3ebd9;
+}
+
+.dark {
+	color-scheme: dark;
+	/* Exact PawKit dark tokens */
+	--pk-bg: #0e0e10;
+	--pk-stage: #141417;
+	--pk-surface: #1a1a1e;
+	--pk-raised: #29292f;
+	--pk-fill: #222227;
+	--pk-fill-hover: #2a2a30;
+	--pk-field: #222227;
+	--pk-field-hover: #29292f;
+	--pk-field-focus: #26262c;
+
+	--pk-fg: #f0f0f2;
+	--pk-fg-2: #a0a0a8;
+	--pk-fg-3: #6b6b73;
+
+	--pk-accent: #2b8fff;
+	--pk-accent-soft: color-mix(in oklab, var(--pk-accent) 16%, transparent);
+	--pk-hairline: rgb(255 255 255 / 0.075);
+
+	--pk-shadow-card: 0 0 0 0.5px rgb(255 255 255 / 0.075);
+	--pk-shadow-pill: 0 0 0 0.5px rgb(255 255 255 / 0.09), 0 1px 2px rgb(0 0 0 / 0.3);
+	--pk-shadow-float: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+
+	--rb-msg-human: #20232d;
+	--rb-msg-agent: #26231d;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+	min-height: 100%;
+	background: var(--pk-bg);
+	color: var(--pk-fg);
+	font-family: var(--pk-font-sans);
+	font-size: 14.5px;
+	line-height: 1.65;
+	font-feature-settings: "cv11", "ss01";
+	-webkit-font-smoothing: antialiased;
+	-moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+	background: var(--pk-accent-soft);
+}
+
+:focus-visible {
+	outline: 2px solid var(--pk-accent);
+	outline-offset: 2px;
+}
+
+button,
+input,
+textarea {
+	font-family: inherit;
+	color: inherit;
+}
+
+button {
+	cursor: pointer;
+	border: 0;
+	background: none;
+	padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		transition-duration: 1ms !important;
+		animation-duration: 1ms !important;
+		scroll-behavior: auto !important;
+	}
+}
+
+/* ── Sticky Top Bar with PawKit Segmented Control ────────────────────────────── */
+
+.rb-top {
+	position: sticky;
+	top: 0;
+	z-index: 30;
+	background: color-mix(in srgb, var(--pk-bg) 86%, transparent);
+	backdrop-filter: blur(14px);
+	-webkit-backdrop-filter: blur(14px);
+	box-shadow: inset 0 -0.5px 0 var(--pk-hairline);
+	padding: 10px max(20px, env(safe-area-inset-right, 0px)) 10px max(20px, env(safe-area-inset-left, 0px));
+}
+
+.rb-top-inner {
+	max-width: 1040px;
+	margin: 0 auto;
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.rb-brand {
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--pk-fg);
+	white-space: nowrap;
+	flex-shrink: 0;
+	padding: 5px 8px;
+	margin: -5px -8px;
+	border-radius: 8px;
+	transition: background 120ms var(--pk-ease);
+}
+
+.rb-brand:hover {
+	background: var(--pk-fill);
+}
+
+/* Feather-light step nav — transparent by default, no heavy filled pills */
+.rb-steps-scroll {
+	flex: 1;
+	min-width: 0;
+	overflow-x: auto;
+	scrollbar-width: none;
+	mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+	-webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 18px), transparent 100%);
+}
+
+.rb-steps-scroll::-webkit-scrollbar {
+	display: none;
+}
+
+.rb-steps {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 12px 2px 0;
+	user-select: none;
+}
+
+.rb-step {
+	flex: none;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	height: 28px;
+	padding: 0 10px;
+	border-radius: 8px;
+	font-size: 13px;
+	font-weight: 500;
+	color: var(--pk-fg-2);
+	background: transparent;
+	white-space: nowrap;
+	transition: color 120ms var(--pk-ease), background 120ms var(--pk-ease);
+}
+
+.rb-step:hover:not(:disabled) {
+	color: var(--pk-fg);
+	background: var(--pk-fill);
+}
+
+.rb-step.is-done {
+	background: transparent;
+	color: var(--pk-fg-2);
+}
+
+.rb-step.is-active,
+.rb-step.is-active.is-done {
+	background: var(--pk-accent-soft);
+	color: var(--pk-accent);
+}
+
+.rb-step.is-planned {
+	background: transparent;
+	color: var(--pk-fg-3);
+	opacity: 0.45;
+	cursor: default;
+}
+
+.rb-step-ratio {
+	font-size: 11.5px;
+	font-weight: 400;
+	color: var(--pk-fg-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.rb-step.is-active .rb-step-ratio {
+	color: color-mix(in oklab, var(--pk-accent) 72%, var(--pk-fg-2));
+}
+
+.rb-step-check {
+	color: var(--pk-success);
+	font-weight: 600;
+	font-size: 12px;
+}
+
+.rb-step-dot {
+	width: 5px;
+	height: 5px;
+	border-radius: 999px;
+	background: var(--pk-accent);
+	flex-shrink: 0;
+}
+
+.rb-top-right {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.rb-whisper {
+	font-size: 12px;
+	color: var(--pk-fg-3);
+	white-space: nowrap;
+	opacity: 0;
+	transition: opacity 180ms var(--pk-ease);
+}
+
+.rb-whisper.is-shown {
+	opacity: 1;
+}
+
+.rb-more-wrap {
+	position: relative;
+}
+
+.rb-icon-btn {
+	width: 30px;
+	height: 30px;
+	border-radius: 8px;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--pk-fg-2);
+	transition: background 120ms var(--pk-ease), color 120ms var(--pk-ease);
+}
+
+.rb-icon-btn:hover {
+	background: var(--pk-fill);
+	color: var(--pk-fg);
+}
+
+/* Popover Menu */
+.rb-menu {
+	position: absolute;
+	top: calc(100% + 6px);
+	right: 0;
+	min-width: 210px;
+	padding: 5px;
+	background: var(--pk-raised);
+	box-shadow: var(--pk-shadow-float);
+	border-radius: 12px;
+	z-index: 60;
+}
+
+.rb-menu-item {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	height: 34px;
+	padding: 0 10px;
+	border-radius: 9px;
+	font-size: 13px;
+	color: var(--pk-fg);
+	text-align: left;
+	transition: background 120ms var(--pk-ease);
+}
+
+.rb-menu-item:hover {
+	background: var(--pk-fill);
+}
+
+.rb-menu-sub {
+	font-size: 12px;
+	color: var(--pk-fg-3);
+}
+
+.rb-menu-sep {
+	height: 0.5px;
+	background: var(--pk-hairline);
+	margin: 4px 8px;
+}
+
+.rb-theme-row {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 3px;
+	padding: 3px;
+	margin: 2px 4px 4px;
+	border-radius: 9px;
+	background: var(--pk-fill);
+}
+
+.rb-theme-opt {
+	height: 26px;
+	border-radius: 6px;
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--pk-fg-2);
+	transition: background 110ms var(--pk-ease), color 110ms var(--pk-ease);
+}
+
+.rb-theme-opt:hover {
+	color: var(--pk-fg);
+}
+
+.rb-theme-opt.is-active {
+	background: var(--pk-surface);
+	color: var(--pk-fg);
+	box-shadow: var(--pk-shadow-pill);
+}
+
+/* ── Centered Reading Canvas ─────────────────────────────────────────────────── */
+
+.rb-main {
+	padding-block: 28px 92px;
+	padding-left: max(20px, env(safe-area-inset-left, 0px));
+	padding-right: max(20px, env(safe-area-inset-right, 0px));
+}
+
+.rb-page {
+	max-width: 780px;
+	margin: 0 auto;
+}
+
+.rb-doc-title {
+	font-size: 26px;
+	font-weight: 600;
+	line-height: 1.28;
+	margin: 0 0 8px;
+	color: var(--pk-fg);
+	text-wrap: balance;
+}
+
+.rb-lede {
+	margin: 0 0 16px;
+	color: var(--pk-fg-2);
+	font-size: 14.5px;
+}
+
+.rb-sec-heading {
+	font-size: 17px;
+	font-weight: 600;
+	line-height: 1.35;
+	margin: 36px 0 10px;
+	padding: 0 4px;
+	color: var(--pk-fg);
+	text-wrap: balance;
+}
+
+/* ── Quiet Fact Chips (Borderless PawKit Surface) ────────────────────────────── */
+
+.rb-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 14px 0 4px;
+}
+
+.rb-fact {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 6px;
+	padding: 6px 12px;
+	border-radius: 10px;
+	background: var(--pk-surface);
+	box-shadow: var(--pk-shadow-card);
+	font-size: 13px;
+}
+
+.rb-fact-label {
+	color: var(--pk-fg-2);
+}
+
+.rb-fact-val {
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--pk-fg);
+}
+
+.rb-fact-delta {
+	font-size: 12px;
+	color: var(--pk-fg-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.rb-fact.tone-success .rb-fact-val {
+	color: var(--pk-success);
+}
+
+.rb-fact.tone-warning .rb-fact-val {
+	color: var(--pk-warning);
+}
+
+.rb-fact.tone-danger .rb-fact-val {
+	color: var(--pk-danger);
+}
+
+/* ── Flat Reading Card (Calm Paper Surface, No Borders, No Puffy Shadow) ────── */
+
+.rb-card {
+	background: var(--pk-surface);
+	box-shadow: var(--pk-shadow-card);
+	border-radius: 12px;
+	padding: 18px 20px;
+	margin: 12px 0;
+	min-width: 0;
+	transition: box-shadow 200ms var(--pk-ease);
+}
+
+.rb-card.is-focused {
+	box-shadow: 0 0 0 2px var(--pk-accent-soft), 0 0 0 1px color-mix(in oklab, var(--pk-accent) 45%, transparent), var(--pk-shadow-card);
+}
+
+.rb-card-body > :first-child {
+	margin-top: 0;
+}
+
+.rb-card-body > :last-child {
+	margin-bottom: 0;
+}
+
+.rb-card p {
+	margin: 0 0 12px;
+}
+
+.rb-card h3 {
+	font-size: 15px;
+	font-weight: 600;
+	margin: 16px 0 8px;
+}
+
+.rb-card h4 {
+	font-size: 14px;
+	font-weight: 600;
+	margin: 14px 0 6px;
+}
+
+.rb-card ol,
+.rb-card ul {
+	margin: 0 0 12px;
+	padding-left: 20px;
+}
+
+.rb-card li {
+	margin: 5px 0;
+}
+
+.rb-card a {
+	color: var(--pk-accent);
+	text-decoration: none;
+}
+
+.rb-card a:hover {
+	text-decoration: underline;
+}
+
+code {
+	font-family: var(--pk-font-mono);
+	font-size: 0.87em;
+	background: var(--pk-fill);
+	padding: 2px 6px;
+	border-radius: 6px;
+}
+
+.rb-code {
+	margin: 10px 0;
+	padding: 13px 15px;
+	border-radius: 12px;
+	background: var(--pk-bg);
+	overflow-x: auto;
+	font-family: var(--pk-font-mono);
+	font-size: 12.5px;
+	line-height: 1.6;
+}
+
+.rb-code code {
+	background: none;
+	padding: 0;
+	font-size: inherit;
+}
+
+blockquote {
+	margin: 10px 0;
+	padding: 11px 14px;
+	border-radius: 12px;
+	background: var(--pk-bg);
+	color: var(--pk-fg-2);
+}
+
+.rb-table-wrap {
+	overflow-x: auto;
+	margin: 4px 0;
+}
+
+.rb-table-wrap table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 13.5px;
+}
+
+.rb-table-wrap th,
+.rb-table-wrap td {
+	text-align: left;
+	padding: 9px 10px;
+	box-shadow: inset 0 -0.5px 0 var(--pk-hairline);
+	vertical-align: top;
+}
+
+.rb-table-wrap th {
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--pk-fg-3);
+}
+
+.rb-table-wrap tr:last-child td {
+	box-shadow: none;
+}
+
+/* Quiet Callout */
+.rb-callout {
+	padding: 13px 15px;
+	border-radius: 12px;
+	background: var(--pk-bg);
+	margin: 10px 0;
+}
+
+.rb-callout-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	font-size: 13.5px;
+	font-weight: 600;
+	margin-bottom: 4px;
+}
+
+.rb-callout-title::before {
+	content: "";
+	width: 7px;
+	height: 7px;
+	border-radius: 999px;
+	background: var(--pk-fg-3);
+	flex-shrink: 0;
+}
+
+.rb-callout-keep .rb-callout-title::before {
+	background: var(--pk-success);
+}
+
+.rb-callout-warn .rb-callout-title::before {
+	background: var(--pk-warning);
+}
+
+.rb-callout-risk .rb-callout-title::before {
+	background: var(--pk-danger);
+}
+
+.rb-callout-body {
+	font-size: 13.5px;
+	color: var(--pk-fg-2);
+}
+
+/* ── Declarative Layer Diagram (Soft Gray Steps, Zero Borders) ───────────────── */
+
+.rb-layers {
+	display: grid;
+	gap: 8px;
+	margin: 4px 0;
+}
+
+.rb-layer {
+	border-radius: 12px;
+	padding: 11px 13px;
+	background: var(--pk-bg);
+}
+
+.rb-layer-name {
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--pk-fg-3);
+	margin-bottom: 8px;
+}
+
+.rb-layer-boxes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.rb-layer-box {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 5px;
+	padding: 5px 10px;
+	border-radius: 8px;
+	background: var(--pk-surface);
+	box-shadow: var(--pk-shadow-pill);
+	font-size: 13px;
+	font-weight: 500;
+}
+
+.rb-layer-box small {
+	font-size: 11.5px;
+	font-weight: 400;
+	color: var(--pk-fg-3);
+	font-variant-numeric: tabular-nums;
+}
+
+.rb-layer-box.tone-hot {
+	background: var(--pk-warning-soft);
+	box-shadow: none;
+}
+
+.rb-layer-box.tone-accent {
+	background: var(--pk-accent-soft);
+	color: var(--pk-accent);
+	box-shadow: none;
+}
+
+.rb-layer-box.tone-good {
+	background: var(--pk-success-soft);
+	box-shadow: none;
+}
+
+.rb-wire {
+	text-align: center;
+	font-size: 12px;
+	color: var(--pk-fg-3);
+}
+
+.rb-wire code {
+	background: none;
+	padding: 0;
+	color: var(--pk-fg-2);
+}
+
+.rb-visual {
+	overflow-x: auto;
+	margin: 4px 0;
+}
+
+.rb-visual svg {
+	display: block;
+	max-width: 100%;
+	height: auto;
+	margin: 0 auto;
+}
+
+/* ── PawKit Proposal Card (NO Left Border Stripe! iOS Grouped Option List!) ─── */
+
+.rb-prop-title {
+	font-size: 16px;
+	font-weight: 600;
+	margin: 0 0 10px;
+	color: var(--pk-fg);
+}
+
+.rb-prop-dl {
+	margin: 0 0 14px;
+	display: grid;
+	grid-template-columns: 3.6em 1fr;
+	gap: 4px 10px;
+	font-size: 13.5px;
+	color: var(--pk-fg-2);
+}
+
+.rb-prop-dl dt {
+	color: var(--pk-fg-3);
+	font-size: 13px;
+}
+
+.rb-prop-dl dd {
+	margin: 0;
+	color: var(--pk-fg);
+	min-width: 0;
+}
+
+/* Authentic PawKit iOS Grouped List for Options A / B / C */
+.rb-opts {
+	border-radius: 10px;
+	background: var(--pk-bg);
+	overflow: hidden;
+}
+
+.rb-opt {
+	width: 100%;
+	display: flex;
+	align-items: flex-start;
+	gap: 12px;
+	padding: 13px 14px;
+	text-align: left;
+	position: relative;
+	transition: background 110ms var(--pk-ease);
+}
+
+/* Inset hairline separator starting after the left badge */
+.rb-opt::after {
+	content: "";
+	position: absolute;
+	left: 50px;
+	right: 14px;
+	bottom: 0;
+	height: 0.5px;
+	background: var(--pk-hairline);
+	pointer-events: none;
+}
+
+.rb-opt:last-child::after {
+	display: none;
+}
+
+.rb-opt:hover {
+	background: color-mix(in srgb, var(--pk-fill) 65%, transparent);
+}
+
+.rb-opt.is-selected {
+	background: var(--pk-accent-soft);
+}
+
+.rb-opt.is-selected::after {
+	opacity: 0;
+}
+
+.rb-opt-key {
+	width: 24px;
+	height: 24px;
+	border-radius: 7px;
+	background: var(--pk-surface);
+	box-shadow: var(--pk-shadow-pill);
+	display: grid;
+	place-items: center;
+	font-size: 12px;
+	font-weight: 600;
+	color: var(--pk-fg-2);
+	flex-shrink: 0;
+	margin-top: 1px;
+	transition: background 120ms var(--pk-ease), color 120ms var(--pk-ease);
+}
+
+.rb-opt.is-selected .rb-opt-key {
+	background: var(--pk-accent);
+	color: var(--pk-on-accent);
+	box-shadow: none;
+}
+
+.rb-opt-main {
+	flex: 1;
+	min-width: 0;
+}
+
+.rb-opt-head {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.rb-opt-title {
+	font-size: 14px;
+	font-weight: 600;
+	color: var(--pk-fg);
+}
+
+/* Borderless soft tint badge */
+.rb-rec {
+	font-size: 11px;
+	font-weight: 500;
+	color: var(--pk-accent);
+	background: var(--pk-accent-soft);
+	border-radius: 999px;
+	padding: 1px 7px;
+	line-height: 1.55;
+}
+
+.rb-opt.is-selected .rb-rec {
+	background: var(--pk-surface);
+}
+
+.rb-opt-summary {
+	display: block;
+	margin-top: 2px;
+	font-size: 13px;
+	color: var(--pk-fg-2);
+	line-height: 1.5;
+}
+
+.rb-opt-tradeoffs {
+	margin-top: 5px;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 3px 14px;
+	font-size: 12.5px;
+	color: var(--pk-fg-2);
+}
+
+.rb-opt-pro::before {
+	content: "+ ";
+	color: var(--pk-success);
+	font-weight: 600;
+}
+
+.rb-opt-con::before {
+	content: "− ";
+	color: var(--pk-fg-3);
+	font-weight: 600;
+}
+
+.rb-opt-check {
+	width: 20px;
+	height: 20px;
+	display: grid;
+	place-items: center;
+	flex-shrink: 0;
+	margin-top: 2px;
+	color: var(--pk-accent);
+	opacity: 0;
+	transition: opacity 110ms var(--pk-ease);
+}
+
+.rb-opt.is-selected .rb-opt-check {
+	opacity: 1;
+}
+
+/* ── Embedded Quiet Thread (Inset Hairline, Zero Dashed Lines) ───────────────── */
+
+.rb-thread {
+	margin-top: 14px;
+	padding-top: 12px;
+	box-shadow: inset 0 0.5px 0 var(--pk-hairline);
+}
+
+.rb-thread-toggle {
+	font-size: 13px;
+	color: var(--pk-fg-3);
+	padding: 2px 0;
+	transition: color 140ms var(--pk-ease);
+}
+
+.rb-thread-toggle:hover {
+	color: var(--pk-accent);
+}
+
+.rb-msgs {
+	display: grid;
+	gap: 6px;
+	margin-bottom: 9px;
+}
+
+.rb-msg {
+	border-radius: 9px;
+	padding: 8px 12px;
+	font-size: 13.5px;
+	line-height: 1.58;
+	background: var(--rb-msg-human);
+	overflow-wrap: anywhere;
+}
+
+.rb-msg-agent {
+	background: var(--rb-msg-agent);
+}
+
+.rb-msg-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 2px;
+}
+
+.rb-msg-who {
+	font-size: 11.5px;
+	font-weight: 500;
+	color: var(--pk-fg-2);
+	font-variant-numeric: tabular-nums;
+}
+
+.rb-msg-body {
+	color: var(--pk-fg);
+}
+
+.rb-msg-del {
+	font-size: 11.5px;
+	color: var(--pk-fg-3);
+	opacity: 0;
+	transition: opacity 110ms var(--pk-ease), color 110ms var(--pk-ease);
+}
+
+.rb-msg:hover .rb-msg-del {
+	opacity: 1;
+}
+
+.rb-msg-del:hover {
+	color: var(--pk-danger);
+}
+
+.rb-thread-head {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	margin-bottom: 5px;
+}
+
+.rb-resolved-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	font-size: 12.5px;
+	color: var(--pk-fg-3);
+}
+
+.rb-resolved-actions {
+	display: flex;
+	gap: 10px;
+}
+
+.rb-link-btn {
+	font-size: 12px;
+	color: var(--pk-fg-3);
+	transition: color 110ms var(--pk-ease);
+}
+
+.rb-link-btn:hover {
+	color: var(--pk-accent);
+}
+
+/* Authentic PawKit borderless Input + Solid/Secondary Button */
+.rb-composer {
+	display: flex;
+	gap: 8px;
+	align-items: flex-end;
+}
+
+.rb-textarea {
+	flex: 1;
+	min-width: 0;
+	min-height: 36px;
+	max-height: 180px;
+	resize: vertical;
+	border: 0;
+	border-radius: 9px;
+	background: var(--pk-field);
+	padding: 8px 12px;
+	font-size: 13.5px;
+	line-height: 1.45;
+	transition: background 150ms var(--pk-ease), box-shadow 150ms var(--pk-ease);
+}
+
+.rb-textarea::placeholder {
+	color: var(--pk-fg-3);
+}
+
+.rb-textarea:hover {
+	background: var(--pk-field-hover);
+}
+
+.rb-textarea:focus {
+	outline: none;
+	background: var(--pk-field-focus);
+	box-shadow: 0 0 0 3px var(--pk-accent-soft), 0 0 0 1px color-mix(in oklab, var(--pk-accent) 70%, transparent);
+}
+
+.rb-send-btn {
+	height: 36px;
+	padding: 0 14px;
+	border-radius: 9px;
+	font-size: 13px;
+	font-weight: 500;
+	background: var(--pk-fill);
+	color: var(--pk-fg-2);
+	white-space: nowrap;
+	flex-shrink: 0;
+	transition: background 120ms var(--pk-ease), color 120ms var(--pk-ease);
+}
+
+.rb-send-btn:hover {
+	background: var(--pk-fill-hover);
+	color: var(--pk-fg);
+}
+
+.rb-send-btn.is-ready {
+	background: var(--pk-accent);
+	color: var(--pk-on-accent);
+}
+
+.rb-send-btn.is-ready:hover {
+	filter: brightness(1.06);
+}
+
+/* ── Weightless Section Footer ───────────────────────────────────────────────── */
+
+.rb-foot {
+	margin-top: 34px;
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 12px;
+	font-size: 13.5px;
+	color: var(--pk-fg-2);
+}
+
+.rb-done-btn {
+	height: 35px;
+	padding: 0 15px;
+	border-radius: 9px;
+	font-size: 13.5px;
+	font-weight: 500;
+	background: var(--pk-fill);
+	color: var(--pk-fg);
+	transition: background 120ms var(--pk-ease), color 120ms var(--pk-ease);
+}
+
+.rb-done-btn:hover {
+	background: var(--pk-fill-hover);
+}
+
+.rb-done-btn.is-done {
+	background: var(--pk-fill);
+	color: var(--pk-success);
+}
+
+.rb-next-link {
+	margin-left: auto;
+	font-size: 13.5px;
+	font-weight: 500;
+	color: var(--pk-fg-2);
+	padding: 6px 10px;
+	border-radius: 8px;
+	transition: color 120ms var(--pk-ease), background 120ms var(--pk-ease);
+}
+
+.rb-next-link:hover {
+	color: var(--pk-fg);
+	background: var(--pk-fill);
+}
+
+/* ── Session Home (PawKit Grouped List) ──────────────────────────────────────── */
+
+.rb-session-list {
+	background: var(--pk-surface);
+	box-shadow: var(--pk-shadow-card);
+	border-radius: 12px;
+	overflow: hidden;
+	margin-top: 18px;
+}
+
+.rb-session-row {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 15px 18px;
+	text-align: left;
+	position: relative;
+	transition: background 120ms var(--pk-ease);
+}
+
+.rb-session-row::after {
+	content: "";
+	position: absolute;
+	left: 18px;
+	right: 18px;
+	bottom: 0;
+	height: 0.5px;
+	background: var(--pk-hairline);
+}
+
+.rb-session-row:last-child::after {
+	display: none;
+}
+
+.rb-session-row:hover {
+	background: color-mix(in srgb, var(--pk-fill) 60%, transparent);
+}
+
+.rb-session-title {
+	font-size: 15px;
+	font-weight: 600;
+}
+
+.rb-session-sub {
+	font-size: 13px;
+	color: var(--pk-fg-2);
+	margin-top: 2px;
+}
+
+.rb-session-stats {
+	font-size: 12.5px;
+	color: var(--pk-fg-2);
+	font-variant-numeric: tabular-nums;
+	text-align: right;
+	flex-shrink: 0;
+}
+
+/* ── Command Palette (⌘K) ────────────────────────────────────────────────────── */
+
+.rb-overlay {
+	position: fixed;
+	inset: 0;
+	background: rgb(0 0 0 / 0.22);
+	backdrop-filter: blur(4px);
+	display: grid;
+	place-items: start center;
+	padding: 14vh 16px 16px;
+	z-index: 80;
+}
+
+.rb-cmd {
+	width: 100%;
+	max-width: 500px;
+	background: var(--pk-raised);
+	box-shadow: var(--pk-shadow-float);
+	border-radius: 14px;
+	overflow: hidden;
+}
+
+.rb-cmd-input {
+	width: 100%;
+	height: 46px;
+	padding: 0 16px;
+	border: 0;
+	background: transparent;
+	font-size: 14.5px;
+	box-shadow: inset 0 -0.5px 0 var(--pk-hairline);
+}
+
+.rb-cmd-input:focus {
+	outline: none;
+}
+
+.rb-cmd-list {
+	max-height: 320px;
+	overflow-y: auto;
+	padding: 6px;
+}
+
+.rb-cmd-group {
+	font-size: 11px;
+	font-weight: 600;
+	color: var(--pk-fg-3);
+	padding: 7px 10px 3px;
+}
+
+.rb-cmd-item {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	min-height: 36px;
+	padding: 7px 10px;
+	border-radius: 9px;
+	font-size: 13.5px;
+	text-align: left;
+}
+
+.rb-cmd-item.is-active,
+.rb-cmd-item:hover {
+	background: var(--pk-fill);
+}
+
+.rb-cmd-sub {
+	font-size: 12px;
+	color: var(--pk-fg-3);
+}
+
+/* ── Toast ───────────────────────────────────────────────────────────────────── */
+
+.rb-toasts {
+	position: fixed;
+	right: 18px;
+	bottom: 18px;
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	z-index: 90;
+	pointer-events: none;
+	max-width: 340px;
+}
+
+.rb-toast {
+	pointer-events: auto;
+	background: var(--pk-raised);
+	color: var(--pk-fg);
+	box-shadow: var(--pk-shadow-float);
+	border-radius: 11px;
+	padding: 9px 13px;
+	font-size: 13px;
+}
+
+@media (max-width: 560px) {
+	.rb-doc-title {
+		font-size: 22px;
+	}
+	.rb-card {
+		padding: 15px;
+		border-radius: 11px;
+	}
+	.rb-prop-dl {
+		grid-template-columns: 1fr;
+		gap: 2px;
+	}
+	.rb-prop-dl dt {
+		padding-top: 6px;
+	}
+	.rb-next-link {
+		margin-left: 0;
+	}
+}
