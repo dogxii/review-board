@@ -184,18 +184,14 @@ button {
 	padding: 5px 8px;
 	margin: -5px -8px;
 	border-radius: 8px;
-	transition: background 150ms var(--pk-ease), transform 120ms var(--pk-ease);
+	transition: background 120ms var(--pk-ease);
 }
 
 .rb-brand:hover {
 	background: var(--pk-fill);
 }
 
-.rb-brand:active {
-	transform: scale(0.97);
-}
-
-/* Independent borderless step pills — clear 4-state progress */
+/* Feather-light step nav — transparent by default, no heavy filled pills */
 .rb-steps-scroll {
 	flex: 1;
 	min-width: 0;
@@ -212,8 +208,8 @@ button {
 .rb-steps {
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	padding: 2px 12px 2px 1px;
+	gap: 4px;
+	padding: 2px 12px 2px 0;
 	user-select: none;
 }
 
@@ -221,52 +217,38 @@ button {
 	flex: none;
 	display: inline-flex;
 	align-items: center;
-	gap: 6px;
-	height: 29px;
-	padding: 0 11px;
-	border-radius: 999px;
+	gap: 5px;
+	height: 28px;
+	padding: 0 10px;
+	border-radius: 8px;
 	font-size: 13px;
 	font-weight: 500;
 	color: var(--pk-fg-2);
-	background: var(--pk-fill);
+	background: transparent;
 	white-space: nowrap;
-	transition:
-		color 150ms var(--pk-ease),
-		background 150ms var(--pk-ease),
-		box-shadow 150ms var(--pk-ease),
-		transform 120ms var(--pk-ease);
+	transition: color 120ms var(--pk-ease), background 120ms var(--pk-ease);
 }
 
 .rb-step:hover:not(:disabled) {
 	color: var(--pk-fg);
-	background: var(--pk-fill-hover);
-}
-
-.rb-step:active:not(:disabled) {
-	transform: scale(0.97);
+	background: var(--pk-fill);
 }
 
 .rb-step.is-done {
-	background: var(--pk-success-soft);
-	color: var(--pk-fg);
+	background: transparent;
+	color: var(--pk-fg-2);
 }
 
-.rb-step.is-active {
-	background: var(--pk-surface);
-	color: var(--pk-accent);
-	box-shadow: var(--pk-shadow-pill);
-}
-
+.rb-step.is-active,
 .rb-step.is-active.is-done {
-	background: var(--pk-surface);
+	background: var(--pk-accent-soft);
 	color: var(--pk-accent);
-	box-shadow: var(--pk-shadow-pill);
 }
 
 .rb-step.is-planned {
 	background: transparent;
 	color: var(--pk-fg-3);
-	opacity: 0.55;
+	opacity: 0.45;
 	cursor: default;
 }
 
@@ -278,12 +260,12 @@ button {
 }
 
 .rb-step.is-active .rb-step-ratio {
-	color: color-mix(in oklab, var(--pk-accent) 75%, var(--pk-fg-2));
+	color: color-mix(in oklab, var(--pk-accent) 72%, var(--pk-fg-2));
 }
 
 .rb-step-check {
 	color: var(--pk-success);
-	font-weight: 650;
+	font-weight: 600;
 	font-size: 12px;
 }
 
@@ -311,14 +293,14 @@ button {
 }
 
 .rb-icon-btn {
-	width: 32px;
-	height: 32px;
-	border-radius: 9px;
+	width: 30px;
+	height: 30px;
+	border-radius: 8px;
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	color: var(--pk-fg-2);
-	transition: background 150ms var(--pk-ease), color 150ms var(--pk-ease), transform 120ms var(--pk-ease);
+	transition: background 120ms var(--pk-ease), color 120ms var(--pk-ease);
 }
 
 .rb-icon-btn:hover {
@@ -326,22 +308,17 @@ button {
 	color: var(--pk-fg);
 }
 
-.rb-icon-btn:active {
-	transform: scale(0.95);
-}
-
-/* PawKit Popover Menu */
+/* Popover Menu */
 .rb-menu {
 	position: absolute;
-	top: calc(100% + 8px);
+	top: calc(100% + 6px);
 	right: 0;
-	min-width: 216px;
+	min-width: 210px;
 	padding: 5px;
 	background: var(--pk-raised);
 	box-shadow: var(--pk-shadow-float);
-	border-radius: 14px;
+	border-radius: 12px;
 	z-index: 60;
-	animation: pk-pop-in 170ms var(--pk-spring);
 }
 
 .rb-menu-item {
@@ -754,10 +731,10 @@ blockquote {
 	padding: 13px 14px;
 	text-align: left;
 	position: relative;
-	transition: background 140ms var(--pk-ease), transform 140ms var(--pk-ease);
+	transition: background 110ms var(--pk-ease);
 }
 
-/* Inset hairline separator starting after the left badge (exact PawKit ListItem rule!) */
+/* Inset hairline separator starting after the left badge */
 .rb-opt::after {
 	content: "";
 	position: absolute;
@@ -775,10 +752,6 @@ blockquote {
 
 .rb-opt:hover {
 	background: color-mix(in srgb, var(--pk-fill) 65%, transparent);
-}
-
-.rb-opt:active {
-	transform: scale(0.992);
 }
 
 .rb-opt.is-selected {
@@ -802,14 +775,13 @@ blockquote {
 	color: var(--pk-fg-2);
 	flex-shrink: 0;
 	margin-top: 1px;
-	transition: background 180ms var(--pk-ease), color 180ms var(--pk-ease), transform 220ms var(--pk-spring);
+	transition: background 120ms var(--pk-ease), color 120ms var(--pk-ease);
 }
 
 .rb-opt.is-selected .rb-opt-key {
 	background: var(--pk-accent);
 	color: var(--pk-on-accent);
 	box-shadow: none;
-	transform: scale(1.06);
 }
 
 .rb-opt-main {
@@ -883,13 +855,11 @@ blockquote {
 	margin-top: 2px;
 	color: var(--pk-accent);
 	opacity: 0;
-	transform: scale(0.7);
-	transition: opacity 150ms var(--pk-ease), transform 240ms var(--pk-spring);
+	transition: opacity 110ms var(--pk-ease);
 }
 
 .rb-opt.is-selected .rb-opt-check {
 	opacity: 1;
-	transform: scale(1);
 }
 
 /* ── Embedded Quiet Thread (Inset Hairline, Zero Dashed Lines) ───────────────── */
@@ -914,16 +884,15 @@ blockquote {
 .rb-msgs {
 	display: grid;
 	gap: 6px;
-	margin-bottom: 10px;
+	margin-bottom: 9px;
 }
 
 .rb-msg {
-	border-radius: 11px;
-	padding: 9px 12px;
+	border-radius: 9px;
+	padding: 8px 12px;
 	font-size: 13.5px;
 	line-height: 1.58;
 	background: var(--rb-msg-human);
-	white-space: pre-wrap;
 	overflow-wrap: anywhere;
 }
 
@@ -931,20 +900,30 @@ blockquote {
 	background: var(--rb-msg-agent);
 }
 
+.rb-msg-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-bottom: 2px;
+}
+
 .rb-msg-who {
 	font-size: 11.5px;
 	font-weight: 500;
 	color: var(--pk-fg-2);
-	margin-right: 7px;
 	font-variant-numeric: tabular-nums;
 }
 
+.rb-msg-body {
+	color: var(--pk-fg);
+}
+
 .rb-msg-del {
-	float: right;
 	font-size: 11.5px;
 	color: var(--pk-fg-3);
 	opacity: 0;
-	transition: opacity 130ms var(--pk-ease), color 130ms var(--pk-ease);
+	transition: opacity 110ms var(--pk-ease), color 110ms var(--pk-ease);
 }
 
 .rb-msg:hover .rb-msg-del {
@@ -953,6 +932,13 @@ blockquote {
 
 .rb-msg-del:hover {
 	color: var(--pk-danger);
+}
+
+.rb-thread-head {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	margin-bottom: 5px;
 }
 
 .rb-resolved-bar {
@@ -969,9 +955,9 @@ blockquote {
 }
 
 .rb-link-btn {
-	font-size: 12.5px;
+	font-size: 12px;
 	color: var(--pk-fg-3);
-	transition: color 130ms var(--pk-ease);
+	transition: color 110ms var(--pk-ease);
 }
 
 .rb-link-btn:hover {
@@ -1017,14 +1003,14 @@ blockquote {
 .rb-send-btn {
 	height: 36px;
 	padding: 0 14px;
-	border-radius: 10px;
+	border-radius: 9px;
 	font-size: 13px;
 	font-weight: 500;
 	background: var(--pk-fill);
 	color: var(--pk-fg-2);
 	white-space: nowrap;
 	flex-shrink: 0;
-	transition: background 150ms var(--pk-ease), color 150ms var(--pk-ease), filter 150ms var(--pk-ease), transform 120ms var(--pk-ease);
+	transition: background 120ms var(--pk-ease), color 120ms var(--pk-ease);
 }
 
 .rb-send-btn:hover {
@@ -1041,17 +1027,7 @@ blockquote {
 	filter: brightness(1.06);
 }
 
-.rb-send-btn:active {
-	transform: scale(0.97);
-}
-
-.rb-thread-foot {
-	display: flex;
-	justify-content: flex-end;
-	margin-top: 6px;
-}
-
-/* ── Weightless Section Footer (PawKit Button, Zero Borders) ─────────────────── */
+/* ── Weightless Section Footer ───────────────────────────────────────────────── */
 
 .rb-foot {
 	margin-top: 34px;
@@ -1064,32 +1040,23 @@ blockquote {
 }
 
 .rb-done-btn {
-	height: 36px;
-	padding: 0 16px;
-	border-radius: 10px;
+	height: 35px;
+	padding: 0 15px;
+	border-radius: 9px;
 	font-size: 13.5px;
 	font-weight: 500;
-	background: var(--pk-accent);
-	color: var(--pk-on-accent);
-	transition: filter 150ms var(--pk-ease), background 150ms var(--pk-ease), color 150ms var(--pk-ease), transform 120ms var(--pk-ease);
+	background: var(--pk-fill);
+	color: var(--pk-fg);
+	transition: background 120ms var(--pk-ease), color 120ms var(--pk-ease);
 }
 
 .rb-done-btn:hover {
-	filter: brightness(1.06);
-}
-
-.rb-done-btn:active {
-	transform: scale(0.97);
+	background: var(--pk-fill-hover);
 }
 
 .rb-done-btn.is-done {
-	background: var(--pk-success-soft);
+	background: var(--pk-fill);
 	color: var(--pk-success);
-}
-
-.rb-done-btn.is-done:hover {
-	filter: none;
-	background: color-mix(in oklab, var(--pk-success) 18%, transparent);
 }
 
 .rb-next-link {
@@ -1098,17 +1065,13 @@ blockquote {
 	font-weight: 500;
 	color: var(--pk-fg-2);
 	padding: 6px 10px;
-	border-radius: 9px;
-	transition: color 140ms var(--pk-ease), background 140ms var(--pk-ease), transform 120ms var(--pk-ease);
+	border-radius: 8px;
+	transition: color 120ms var(--pk-ease), background 120ms var(--pk-ease);
 }
 
 .rb-next-link:hover {
 	color: var(--pk-fg);
 	background: var(--pk-fill);
-}
-
-.rb-next-link:active {
-	transform: scale(0.97);
 }
 
 /* ── Session Home (PawKit Grouped List) ──────────────────────────────────────── */
@@ -1181,7 +1144,6 @@ blockquote {
 	place-items: start center;
 	padding: 14vh 16px 16px;
 	z-index: 80;
-	animation: pk-fade-in 140ms var(--pk-ease);
 }
 
 .rb-cmd {
@@ -1189,9 +1151,8 @@ blockquote {
 	max-width: 500px;
 	background: var(--pk-raised);
 	box-shadow: var(--pk-shadow-float);
-	border-radius: 18px;
+	border-radius: 14px;
 	overflow: hidden;
-	animation: pk-pop-in 170ms var(--pk-spring);
 }
 
 .rb-cmd-input {
@@ -1263,10 +1224,9 @@ blockquote {
 	background: var(--pk-raised);
 	color: var(--pk-fg);
 	box-shadow: var(--pk-shadow-float);
-	border-radius: 14px;
-	padding: 10px 14px;
+	border-radius: 11px;
+	padding: 9px 13px;
 	font-size: 13px;
-	animation: pk-toast-in 220ms var(--pk-spring);
 }
 
 @media (max-width: 560px) {
@@ -1286,25 +1246,5 @@ blockquote {
 	}
 	.rb-next-link {
 		margin-left: 0;
-	}
-}
-
-@keyframes pk-fade-in {
-	from {
-		opacity: 0;
-	}
-}
-
-@keyframes pk-pop-in {
-	from {
-		opacity: 0;
-		transform: scale(0.95);
-	}
-}
-
-@keyframes pk-toast-in {
-	from {
-		opacity: 0;
-		transform: translateY(16px) scale(0.96);
 	}
 }

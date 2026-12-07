@@ -736,35 +736,25 @@ function renderThreadInner(sectionId, anchorId, anchorLabel, { alwaysOpen = fals
 	}
 
 	const draft = state.drafts.get(key) || "";
+	const threadHead = hasMessages
+		? `<div class="rb-thread-head"><button type="button" class="rb-link-btn" data-action="${isResolved ? "reopen-thread" : "resolve-thread"}" data-key="${escapeHtml(key)}">${isResolved ? t("reopen") : t("resolve")}</button></div>`
+		: "";
 	const msgsHtml = hasMessages
 		? `<div class="rb-msgs">${thread.messages
 				.map(
-					(m) => `
-        <div class="rb-msg rb-msg-${escapeHtml(m.author)}">
-          ${
-						m.author === "human"
-							? `<button type="button" class="rb-msg-del" data-action="delete-msg" data-key="${escapeHtml(key)}" data-msg="${escapeHtml(m.id)}">${t("delete")}</button>`
-							: ""
-					}
-          <span class="rb-msg-who">${m.author === "agent" ? t("agent") : t("you")} · ${formatTime(m.createdAt)}</span>${renderInline(m.body).replace(/\n/g, "<br>")}
-        </div>`,
+					(m) =>
+						`<div class="rb-msg rb-msg-${escapeHtml(m.author)}"><div class="rb-msg-head"><span class="rb-msg-who">${m.author === "agent" ? t("agent") : t("you")} · ${formatTime(m.createdAt)}</span>${
+							m.author === "human"
+								? `<button type="button" class="rb-msg-del" data-action="delete-msg" data-key="${escapeHtml(key)}" data-msg="${escapeHtml(m.id)}">${t("delete")}</button>`
+								: ""
+						}</div><div class="rb-msg-body">${renderInline(m.body).replace(/\n/g, "<br>")}</div></div>`,
 				)
 				.join("")}</div>`
 		: "";
 
 	const placeholder = alwaysOpen ? t("commentPropPlaceholder") : t("commentBlockPlaceholder");
-	const resolveFoot = hasMessages
-		? `<div class="rb-thread-foot"><button type="button" class="rb-link-btn" data-action="${isResolved ? "reopen-thread" : "resolve-thread"}" data-key="${escapeHtml(key)}">${isResolved ? t("reopen") : t("resolve")}</button></div>`
-		: "";
 
-	return `<div class="rb-thread">
-    ${msgsHtml}
-    <form class="rb-composer" data-composer-key="${escapeHtml(key)}" data-sec="${escapeHtml(sectionId)}" data-anchor="${escapeHtml(anchorId)}" data-label="${escapeHtml(anchorLabel)}">
-      <textarea class="rb-textarea" rows="1" placeholder="${escapeHtml(placeholder)}" data-draft-key="${escapeHtml(key)}">${escapeHtml(draft)}</textarea>
-      <button type="submit" class="rb-send-btn${draft.trim() ? " is-ready" : ""}">${t("send")}</button>
-    </form>
-    ${resolveFoot}
-  </div>`;
+	return `<div class="rb-thread">${threadHead}${msgsHtml}<form class="rb-composer" data-composer-key="${escapeHtml(key)}" data-sec="${escapeHtml(sectionId)}" data-anchor="${escapeHtml(anchorId)}" data-label="${escapeHtml(anchorLabel)}"><textarea class="rb-textarea" rows="1" placeholder="${escapeHtml(placeholder)}" data-draft-key="${escapeHtml(key)}">${escapeHtml(draft)}</textarea><button type="submit" class="rb-send-btn${draft.trim() ? " is-ready" : ""}">${t("send")}</button></form></div>`;
 }
 
 function renderThreadHost(sectionId, anchorId, anchorLabel, { alwaysOpen = false } = {}) {
