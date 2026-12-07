@@ -134,6 +134,7 @@ const DICT = {
 };
 
 const ICON_MORE = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="3.5" cy="8" r="1.2" fill="currentColor"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="12.5" cy="8" r="1.2" fill="currentColor"/></svg>`;
+const ICON_CHECK = `<svg width="15" height="15" viewBox="0 0 16 16" fill="none"><path d="M3.2 8.4l3.1 3.1L13 4.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function detectLang() {
 	try {
@@ -403,7 +404,10 @@ function patchLiveUpdates() {
 	if (!session || !sec) return;
 
 	const stepsHost = document.getElementById("rb-steps");
-	if (stepsHost) stepsHost.innerHTML = renderStepPills(session, sec);
+	if (stepsHost) {
+		stepsHost.innerHTML = `<span class="rb-seg-pill" id="rb-seg-pill" aria-hidden="true"></span>${renderStepPills(session, sec)}`;
+		positionSegPill(false);
+	}
 
 	const voteMap = session.votes?.votes || {};
 	for (const prop of sec.parsed?.proposals || []) {
@@ -760,7 +764,7 @@ function renderThreadInner(sectionId, anchorId, anchorLabel, { alwaysOpen = fals
     ${msgsHtml}
     <form class="rb-composer" data-composer-key="${escapeHtml(key)}" data-sec="${escapeHtml(sectionId)}" data-anchor="${escapeHtml(anchorId)}" data-label="${escapeHtml(anchorLabel)}">
       <textarea class="rb-textarea" rows="1" placeholder="${escapeHtml(placeholder)}" data-draft-key="${escapeHtml(key)}">${escapeHtml(draft)}</textarea>
-      <button type="submit" class="rb-send-btn">${t("send")}</button>
+      <button type="submit" class="rb-send-btn${draft.trim() ? " is-ready" : ""}">${t("send")}</button>
     </form>
     ${resolveFoot}
   </div>`;
@@ -802,6 +806,7 @@ function renderProposalCard(secId, block, pIdx) {
 								: ""
 						}
           </span>
+          <span class="rb-opt-check" aria-hidden="true">${ICON_CHECK}</span>
         </button>`;
 		})
 		.join("");
@@ -1003,7 +1008,12 @@ function render() {
     <header class="rb-top">
       <div class="rb-top-inner">
         <button type="button" class="rb-brand" data-action="go-home" title="${escapeHtml(t("allSessions"))}">${escapeHtml(session.board.title || session.id)}</button>
-        <nav class="rb-steps" id="rb-steps">${renderStepPills(session, sec)}</nav>
+        <div class="rb-steps-scroll">
+          <nav class="rb-steps" id="rb-steps">
+            <span class="rb-seg-pill" id="rb-seg-pill" aria-hidden="true"></span>
+            ${renderStepPills(session, sec)}
+          </nav>
+        </div>
         <div class="rb-top-right">
           <span class="rb-whisper" id="rb-whisper"></span>
           <div class="rb-more-wrap">
@@ -1022,6 +1032,8 @@ function render() {
     ${renderCommandPalette()}
   `;
 
+	positionSegPill(true);
+
 	if (state.cmdOpen) {
 		const inp = document.getElementById("rb-cmd-input");
 		if (inp) {
@@ -1030,6 +1042,41 @@ function render() {
 		}
 	}
 }
+
+let lastPillRect = null;
+
+function positionSegPill(animate) {
+	const steps = document.getElementById("rb-steps");
+	const pill = document.getElementById("rb-seg-pill");
+	const active = steps?.querySelector(".rb-step.is-active");
+	if (!steps || !pill || !active) return;
+
+	const targetX = active.offsetLeft;
+	const targetW = active.offsetWidth;
+
+	if (animate && lastPillRect && (lastPillRect.x !== targetX || lastPillRect.w !== targetW)) {
+		pill.style.transition = "none";
+		pill.style.transform = `translateX(${lastPillRect.x}px)`;
+		pill.style.width = `${lastPillRect.w}px`;
+		pill.classList.add("is-ready");
+		// Force reflow then glide with PawKit spring
+		void pill.offsetWidth;
+		pill.style.transition = "";
+		pill.style.transform = `translateX(${targetX}px)`;
+		pill.style.width = `${targetW}px`;
+	} else {
+		pill.style.transition = "none";
+		pill.style.transform = `translateX(${targetX}px)`;
+		pill.style.width = `${targetW}px`;
+		pill.classList.add("is-ready");
+		requestAnimationFrame(() => {
+			pill.style.transition = "";
+		});
+	}
+	lastPillRect = { x: targetX, w: targetW };
+}
+
+window.addEventListener("resize", () => positionSegPill(false));
 
 function renderPreservingFocus() {
 	const active = document.activeElement;
@@ -1154,6 +1201,8 @@ appEl.addEventListener("input", (e) => {
 		state.drafts.set(ta.dataset.draftKey, ta.value);
 		ta.style.height = "auto";
 		ta.style.height = `${Math.min(180, Math.max(36, ta.scrollHeight))}px`;
+		const sendBtn = ta.closest("form")?.querySelector(".rb-send-btn");
+		if (sendBtn) sendBtn.classList.toggle("is-ready", Boolean(ta.value.trim()));
 		return;
 	}
 	if (e.target.id === "rb-cmd-input") {
