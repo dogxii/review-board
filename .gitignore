@@ -1,10 +1,12 @@
 .DS_Store
 .review-board/
 .server.json
+examples/*/decisions.md
 *.log
 node_modules/
 dist/
 __pycache__/
 *.pyc
+
 
 

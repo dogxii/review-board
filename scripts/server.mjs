@@ -184,9 +184,10 @@ export function startServer(options = {}) {
 
 			// List sessions
 			if (method === "GET" && pathname === "/api/sessions") {
+				const reqLang = url.searchParams.get("lang") || null;
 				return sendJson(res, 200, {
 					root: rootDir,
-					sessions: listSessions(rootDir),
+					sessions: listSessions(rootDir, reqLang),
 				});
 			}
 
@@ -206,7 +207,8 @@ export function startServer(options = {}) {
 
 				// GET /api/sessions/:id
 				if (method === "GET" && (sub === "" || sub === "/")) {
-					const full = loadSessionFull(rootDir, slug);
+					const reqLang = url.searchParams.get("lang") || null;
+					const full = loadSessionFull(rootDir, slug, reqLang);
 					return sendJson(res, 200, full);
 				}
 
@@ -229,7 +231,7 @@ export function startServer(options = {}) {
 						status: "open",
 						messages: [],
 					};
-					if (anchorLabel) thread.anchorLabel = anchorLabel;
+					if (anchorLabel && typeof thread.anchorLabel === "string") thread.anchorLabel = anchorLabel;
 					thread.status = "open";
 					const message = {
 						id: `m_${Date.now()}_${crypto.randomBytes(3).toString("hex")}`,
@@ -326,7 +328,8 @@ export function startServer(options = {}) {
 
 				// POST /api/sessions/:id/export/decisions
 				if (method === "POST" && sub === "/export/decisions") {
-					const full = loadSessionFull(rootDir, slug);
+					const reqLang = url.searchParams.get("lang") || null;
+					const full = loadSessionFull(rootDir, slug, reqLang);
 					const markdown = generateDecisionsMarkdown(full);
 					const outPath = path.join(sessionDir, "decisions.md");
 					fs.writeFileSync(outPath, markdown, "utf8");
@@ -335,7 +338,8 @@ export function startServer(options = {}) {
 
 				// GET /api/sessions/:id/export/snapshot
 				if (method === "GET" && sub === "/export/snapshot") {
-					const full = loadSessionFull(rootDir, slug);
+					const reqLang = url.searchParams.get("lang") || null;
+					const full = loadSessionFull(rootDir, slug, reqLang);
 					const cssText = fs.readFileSync(path.join(ASSETS_DIR, "style.css"), "utf8");
 					const html = generateSnapshotHtml(full, cssText);
 					res.writeHead(200, {

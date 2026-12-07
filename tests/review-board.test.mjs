@@ -218,6 +218,21 @@ test("example demo session loads cleanly with layers diagram and planned section
 		const snap = await fetch(`${srv.url}/api/sessions/pocketnote-sync-engine/export/snapshot`).then((r) => r.text());
 		assert.ok(snap.includes("rb-layers"));
 		assert.ok(snap.includes("rb-wire"));
+
+		// Verify full bilingual showcase switching (?lang=zh vs ?lang=en)
+		const zhData = await fetch(`${srv.url}/api/sessions/pocketnote-sync-engine?lang=zh`).then((r) => r.json());
+		assert.equal(zhData.board.lang, "zh");
+		assert.equal(zhData.board.title, "PocketNote 同步引擎重构评审");
+		assert.equal(zhData.sections[0].title, "传输层与数据流");
+		assert.ok(zhData.sections[0].markdown.includes("轮询请求量"));
+		assert.ok(zhData.comments.threads["01-transport-and-flow::p-transport"].messages[0].body.includes("Nginx"));
+
+		const enData = await fetch(`${srv.url}/api/sessions/pocketnote-sync-engine?lang=en`).then((r) => r.json());
+		assert.equal(enData.board.lang, "en");
+		assert.equal(enData.board.title, "PocketNote Sync Engine Redesign");
+		assert.equal(enData.sections[0].title, "Transport & Data Flow");
+		assert.ok(enData.sections[0].markdown.includes("Polling Requests"));
+		assert.ok(enData.comments.threads["01-transport-and-flow::p-transport"].messages[0].body.includes("Option B looks right"));
 	} finally {
 		await srv.close();
 	}

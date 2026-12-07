@@ -73,25 +73,88 @@ export function ensureSessionFiles(sessionDir, meta = {}) {
 	}
 }
 
+export function pickLocalized(val, lang, fallbackLang = "en") {
+	if (typeof val === "string") return val;
+	if (val && typeof val === "object" && !Array.isArray(val)) {
+		if (lang && typeof val[lang] === "string") return val[lang];
+		if (fallbackLang && typeof val[fallbackLang] === "string") return val[fallbackLang];
+		for (const v of Object.values(val)) {
+			if (typeof v === "string") return v;
+		}
+	}
+	return "";
+}
+
+function detectCjkLang(text = "") {
+	const cjk = (String(text).match(/[\u4e00-\u9fff]/g) || []).length;
+	return cjk >= 4 ? "zh" : "en";
+}
+
+function resolveLocalizedFile(sessionDir, entry, lang, defaultLang) {
+	const resolvedSession = path.resolve(sessionDir);
+	const safeAbs = (rel) => {
+		const abs = path.resolve(sessionDir, rel);
+		return abs.startsWith(resolvedSession + path.sep) ? abs : null;
+	};
+
+	if (entry.file && typeof entry.file === "object") {
+		const candidates = [lang, defaultLang, ...Object.keys(entry.file)].filter(Boolean);
+		for (const k of candidates) {
+			const rel = entry.file[k];
+			if (typeof rel !== "string") continue;
+			const abs = safeAbs(rel);
+			if (abs && fs.existsSync(abs)) return { rel, abs, exists: true };
+		}
+		const fallbackRel = pickLocalized(entry.file, lang, defaultLang) || `sections/${entry.id}.md`;
+		return { rel: fallbackRel, abs: safeAbs(fallbackRel), exists: false };
+	}
+
+	const baseRel = typeof entry.file === "string" && entry.file ? entry.file : `sections/${entry.id}.md`;
+	if (lang) {
+		const ext = path.extname(baseRel);
+		const stem = baseRel.slice(0, -ext.length);
+		const localizedRel = `${stem}.${lang}${ext}`;
+		const localizedAbs = safeAbs(localizedRel);
+		if (localizedAbs && fs.existsSync(localizedAbs)) {
+			return { rel: localizedRel, abs: localizedAbs, exists: true };
+		}
+	}
+	const baseAbs = safeAbs(baseRel);
+	return { rel: baseRel, abs: baseAbs, exists: Boolean(baseAbs && fs.existsSync(baseAbs)) };
+}
+
 /**
  * Discover sections from board.json + sections/*.md (auto-merging any new .md files).
  */
-export function loadSessionSections(sessionDir, board) {
+export function loadSessionSections(sessionDir, board, lang = null) {
 	const sectionsDir = path.join(sessionDir, "sections");
 	const manifestList = Array.isArray(board.sections) ? board.sections : [];
+	const defaultLang = board.defaultLang || board.lang || "en";
 	const byId = new Map();
 	const ordered = [];
+	const claimedRelFiles = new Set();
 
 	for (const entry of manifestList) {
 		if (!entry || !entry.id) continue;
-		const rel = entry.file || `sections/${entry.id}.md`;
-		const abs = path.resolve(sessionDir, rel);
-		if (!abs.startsWith(path.resolve(sessionDir) + path.sep)) continue;
-		const exists = fs.existsSync(abs);
-		const ready = entry.ready === false ? false : exists;
-		const item = { id: entry.id, title: entry.title || "", file: rel, absPath: abs, exists, ready };
+		const resolved = resolveLocalizedFile(sessionDir, entry, lang, defaultLang);
+		if (!resolved.abs) continue;
+		const ready = entry.ready === false ? false : resolved.exists;
+		const item = {
+			id: entry.id,
+			title: pickLocalized(entry.title, lang, defaultLang),
+			file: resolved.rel,
+			absPath: resolved.abs,
+			exists: resolved.exists,
+			ready,
+		};
 		byId.set(entry.id, item);
 		ordered.push(item);
+		claimedRelFiles.add(resolved.rel);
+		if (entry.file && typeof entry.file === "object") {
+			for (const rel of Object.values(entry.file)) {
+				if (typeof rel === "string") claimedRelFiles.add(rel);
+			}
+		}
 	}
 
 	if (fs.existsSync(sectionsDir)) {
@@ -101,12 +164,21 @@ export function loadSessionSections(sessionDir, board) {
 			.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 
 		for (const fname of files) {
-			const id = fname.replace(/\.(md|html)$/i, "");
-			if (byId.has(id)) continue;
 			const rel = `sections/${fname}`;
-			const abs = path.join(sectionsDir, fname);
-			const item = { id, title: "", file: rel, absPath: abs, exists: true, ready: true };
-			byId.set(id, item);
+			if (claimedRelFiles.has(rel)) continue;
+			// Strip optional .zh / .en locale suffix when deduplicating against base id
+			const baseId = fname.replace(/(\.(zh|en))?\.(md|html)$/i, "");
+			if (byId.has(baseId)) continue;
+			const resolved = resolveLocalizedFile(sessionDir, { id: baseId, file: rel }, lang, defaultLang);
+			const item = {
+				id: baseId,
+				title: "",
+				file: resolved.rel,
+				absPath: resolved.abs,
+				exists: resolved.exists,
+				ready: resolved.exists,
+			};
+			byId.set(baseId, item);
 			ordered.push(item);
 		}
 	}
@@ -139,12 +211,12 @@ export function loadSessionSections(sessionDir, board) {
 	});
 }
 
-export function loadSessionFull(rootDir, slug) {
+export function loadSessionFull(rootDir, slug, requestedLang = null) {
 	const sessionDir = resolveSessionDir(rootDir, slug);
 	if (!fs.existsSync(sessionDir)) {
 		throw new Error(`Session not found: ${slug}`);
 	}
-	const board = readJsonSafe(path.join(sessionDir, "board.json"), {
+	const rawBoard = readJsonSafe(path.join(sessionDir, "board.json"), {
 		version: 1,
 		id: slug,
 		title: slug,
@@ -152,10 +224,47 @@ export function loadSessionFull(rootDir, slug) {
 		mode: "architecture",
 		sections: [],
 	});
-	const comments = readJsonSafe(path.join(sessionDir, "comments.json"), { version: 1, threads: {} });
+	const locales = Array.isArray(rawBoard.locales) && rawBoard.locales.length ? rawBoard.locales : null;
+	const defaultLang = rawBoard.defaultLang || rawBoard.lang || (locales ? locales[0] : null);
+	const effectiveLang =
+		locales && requestedLang && locales.includes(requestedLang) ? requestedLang : defaultLang || requestedLang || null;
+
+	const rawComments = readJsonSafe(path.join(sessionDir, "comments.json"), { version: 1, threads: {} });
 	const votes = readJsonSafe(path.join(sessionDir, "votes.json"), { version: 1, votes: {} });
 	const state = readJsonSafe(path.join(sessionDir, "state.json"), { version: 1, sections: {} });
-	const sections = loadSessionSections(sessionDir, board);
+	const sections = loadSessionSections(sessionDir, rawBoard, effectiveLang);
+
+	const resolvedTitle = pickLocalized(rawBoard.title, effectiveLang, defaultLang || "en") || slug;
+	const resolvedSubtitle = pickLocalized(rawBoard.subtitle, effectiveLang, defaultLang || "en");
+	const firstReadyText = sections.find((s) => s.ready)?.raw || "";
+	const contentLang =
+		locales && effectiveLang
+			? effectiveLang
+			: rawBoard.lang || detectCjkLang(`${resolvedTitle} ${resolvedSubtitle} ${firstReadyText.slice(0, 600)}`);
+
+	const board = {
+		...rawBoard,
+		id: slug,
+		title: resolvedTitle,
+		subtitle: resolvedSubtitle,
+		lang: contentLang,
+		locales: locales || [contentLang],
+	};
+
+	// Resolve optional localized demo comments while preserving plain string comments untouched
+	const resolvedThreads = {};
+	for (const [k, th] of Object.entries(rawComments.threads || {})) {
+		if (!th) continue;
+		resolvedThreads[k] = {
+			...th,
+			anchorLabel: pickLocalized(th.anchorLabel, contentLang, defaultLang || "en") || th.anchorId,
+			messages: (th.messages || []).map((m) => ({
+				...m,
+				body: pickLocalized(m.body, contentLang, defaultLang || "en"),
+			})),
+		};
+	}
+	const comments = { ...rawComments, threads: resolvedThreads };
 
 	const threads = comments.threads || {};
 	const voteMap = votes.votes || {};
@@ -227,7 +336,7 @@ export function loadSessionFull(rootDir, slug) {
 	};
 }
 
-export function listSessions(rootDir) {
+export function listSessions(rootDir, requestedLang = null) {
 	const resolvedRoot = path.resolve(rootDir);
 	if (!fs.existsSync(resolvedRoot)) return [];
 	const entries = fs.readdirSync(resolvedRoot, { withFileTypes: true });
@@ -240,12 +349,14 @@ export function listSessions(rootDir) {
 		const hasSections = fs.existsSync(path.join(sessionDir, "sections"));
 		if (!hasBoard && !hasSections) continue;
 		try {
-			const full = loadSessionFull(resolvedRoot, entry.name);
+			const full = loadSessionFull(resolvedRoot, entry.name, requestedLang);
 			sessions.push({
 				id: full.id,
 				title: full.board.title || full.id,
 				subtitle: full.board.subtitle || "",
 				mode: full.board.mode || "architecture",
+				lang: full.board.lang,
+				locales: full.board.locales,
 				createdAt: full.board.createdAt || null,
 				summary: full.summary,
 			});

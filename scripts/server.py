@@ -17,7 +17,7 @@ import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 ASSETS_DIR = (Path(__file__).resolve().parent / ".." / "assets").resolve()
 SLUG_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$")
@@ -65,41 +65,82 @@ def write_json_atomic(path: Path, data) -> None:
             os.unlink(tmp_name)
 
 
-def load_session(root: Path, slug: str) -> dict:
+def pick_localized(val, lang=None, fallback="en"):
+    if isinstance(val, str):
+        return val
+    if isinstance(val, dict):
+        if lang and isinstance(val.get(lang), str):
+            return val[lang]
+        if fallback and isinstance(val.get(fallback), str):
+            return val[fallback]
+        for v in val.values():
+            if isinstance(v, str):
+                return v
+    return ""
+
+
+def load_session(root: Path, slug: str, requested_lang: str | None = None) -> dict:
     sdir = (root / slug).resolve()
     if not str(sdir).startswith(str(root.resolve()) + os.sep) or not sdir.exists():
         raise FileNotFoundError(slug)
 
-    board = read_json(sdir / "board.json", {"version": 1, "id": slug, "title": slug, "subtitle": "", "sections": []})
-    comments = read_json(sdir / "comments.json", {"version": 1, "threads": {}})
+    raw_board = read_json(sdir / "board.json", {"version": 1, "id": slug, "title": slug, "subtitle": "", "sections": []})
+    locales = raw_board.get("locales") if isinstance(raw_board.get("locales"), list) and raw_board.get("locales") else None
+    default_lang = raw_board.get("defaultLang") or raw_board.get("lang") or (locales[0] if locales else "en")
+    eff_lang = requested_lang if (locales and requested_lang in locales) else (default_lang if locales else requested_lang or default_lang)
+
+    raw_comments = read_json(sdir / "comments.json", {"version": 1, "threads": {}})
     votes = read_json(sdir / "votes.json", {"version": 1, "votes": {}})
     state = read_json(sdir / "state.json", {"version": 1, "sections": {}})
 
     sec_dir = sdir / "sections"
     seen = set()
+    claimed = set()
     entries = []
-    for item in board.get("sections", []):
+    for item in raw_board.get("sections", []):
         sid = item.get("id")
         if not sid:
             continue
-        rel = item.get("file") or f"sections/{sid}.md"
+        fval = item.get("file")
+        if isinstance(fval, dict):
+            rel = pick_localized(fval, eff_lang, default_lang) or f"sections/{sid}.md"
+            for r in fval.values():
+                if isinstance(r, str):
+                    claimed.add(r)
+        else:
+            rel = fval or f"sections/{sid}.md"
         p = (sdir / rel).resolve()
         if not str(p).startswith(str(sdir) + os.sep):
             continue
         exists = p.exists()
         ready = False if item.get("ready") is False else exists
         seen.add(sid)
-        entries.append((sid, item.get("title") or "", rel, p, exists, ready))
+        claimed.add(rel)
+        entries.append((sid, pick_localized(item.get("title"), eff_lang, default_lang), rel, p, exists, ready))
 
     if sec_dir.exists():
         for p in sorted(sec_dir.iterdir(), key=lambda x: x.name):
             if p.suffix.lower() not in (".md", ".html"):
                 continue
-            sid = p.stem
+            rel = f"sections/{p.name}"
+            if rel in claimed:
+                continue
+            sid = re.sub(r"\.(zh|en)$", "", p.stem)
             if sid in seen:
                 continue
             seen.add(sid)
-            entries.append((sid, "", f"sections/{p.name}", p, True, True))
+            entries.append((sid, "", rel, p, True, True))
+
+    resolved_threads = {}
+    for k, th in raw_comments.get("threads", {}).items():
+        if not isinstance(th, dict):
+            continue
+        resolved_threads[k] = {
+            **th,
+            "anchorLabel": pick_localized(th.get("anchorLabel"), eff_lang, default_lang) or th.get("anchorId", ""),
+            "messages": [{**m, "body": pick_localized(m.get("body"), eff_lang, default_lang)} for m in th.get("messages", [])],
+        }
+    comments = {**raw_comments, "threads": resolved_threads}
 
     sec_states = state.get("sections", {})
     threads = comments.get("threads", {})
@@ -130,6 +171,15 @@ def load_session(root: Path, slug: str) -> dict:
             }
         )
 
+    board = {
+        **raw_board,
+        "id": slug,
+        "title": pick_localized(raw_board.get("title"), eff_lang, default_lang) or slug,
+        "subtitle": pick_localized(raw_board.get("subtitle"), eff_lang, default_lang),
+        "lang": eff_lang,
+        "locales": locales or [eff_lang],
+    }
+
     open_threads = sum(1 for t in threads.values() if t.get("messages") and t.get("status") != "resolved")
     needs_reply = sum(
         1
@@ -139,7 +189,7 @@ def load_session(root: Path, slug: str) -> dict:
     return {
         "id": slug,
         "dir": str(sdir),
-        "board": {**board, "id": slug},
+        "board": board,
         "sections": sections,
         "comments": comments,
         "votes": votes,
@@ -154,7 +204,7 @@ def load_session(root: Path, slug: str) -> dict:
     }
 
 
-def list_sessions(root: Path) -> list[dict]:
+def list_sessions(root: Path, requested_lang: str | None = None) -> list[dict]:
     if not root.exists():
         return []
     out = []
@@ -164,13 +214,15 @@ def list_sessions(root: Path) -> list[dict]:
         if not ((entry / "board.json").exists() or (entry / "sections").exists()):
             continue
         try:
-            full = load_session(root, entry.name)
+            full = load_session(root, entry.name, requested_lang)
             out.append(
                 {
                     "id": full["id"],
                     "title": full["board"].get("title", full["id"]),
                     "subtitle": full["board"].get("subtitle", ""),
                     "mode": full["board"].get("mode", "architecture"),
+                    "lang": full["board"].get("lang"),
+                    "locales": full["board"].get("locales"),
                     "createdAt": full["board"].get("createdAt"),
                     "summary": full["summary"],
                 }
@@ -240,7 +292,8 @@ def make_handler(root: Path, port_ref: dict):
                     return
 
             if pathname == "/api/sessions":
-                return self.send_json(200, {"root": str(root), "sessions": list_sessions(root)})
+                qlang = (parse_qs(parsed.query).get("lang") or [None])[0]
+                return self.send_json(200, {"root": str(root), "sessions": list_sessions(root, qlang)})
 
             m = re.match(r"^/api/sessions/([^/]+)(/.*)?$", pathname)
             if m:
@@ -249,7 +302,8 @@ def make_handler(root: Path, port_ref: dict):
                     return self.send_json(400, {"error": "Invalid session id"})
                 try:
                     if sub in ("", "/"):
-                        return self.send_json(200, load_session(root, slug))
+                        qlang = (parse_qs(parsed.query).get("lang") or [None])[0]
+                        return self.send_json(200, load_session(root, slug, qlang))
                 except FileNotFoundError:
                     return self.send_json(404, {"error": "Session not found"})
                 return self.send_json(404, {"error": "Unknown route"})

@@ -8,17 +8,19 @@ const toastsEl = document.getElementById("toasts");
 
 const DICT = {
 	zh: {
-		boardTitle: "Review Board",
+		boardTitle: "评审板",
 		sessionsHeading: "评审列表",
 		sessionsSub: "当前工作区的本地架构与决策评审。",
 		emptySessionsTitle: "还没有评审会话",
-		emptySessionsBody: "让 agent 初始化一个评审板，或运行",
+		emptySessionsBody: "让 Agent 初始化一个评审板，或运行",
+		waitingTitle: "等待写入章节",
+		waitingBody: "sections/ 目录下暂无内容，Agent 写入后会自动出现。",
 		decided: "已拍板",
 		openNotes: "未解决评论",
 		sections: "章节",
 		planned: "待写",
-		exportDecisions: "导出 decisions.md",
-		offlineSnapshot: "离线 HTML 快照",
+		exportDecisions: "导出决策记录 decisions.md",
+		offlineSnapshot: "下载离线 HTML 快照",
 		saved: "已保存",
 		recommended: "推荐",
 		selected: "已选",
@@ -34,6 +36,7 @@ const DICT = {
 		reopen: "重开",
 		show: "展开",
 		resolved: "已解决",
+		comment: "评论",
 		commentPropPlaceholder: "意见、补充或别的方案… (⌘↩)",
 		commentBlockPlaceholder: "写一条评论… (⌘↩)",
 		doneTitle: "这块看完了？",
@@ -42,6 +45,14 @@ const DICT = {
 		reviewedBtn: "✓ 这块看完了",
 		nextPrefix: "下一块：",
 		cmdPlaceholder: "跳转到章节、提议或操作…",
+		cmdGroups: { sections: "章节", proposals: "提议", actions: "操作" },
+		cmdTitle: "命令面板 (⌘K)",
+		soundTitle: "触感微音效 (m)",
+		themeTitle: "切换亮暗主题 (d)",
+		langTitle: "切换中英文",
+		liveTooltip: "实时同步中 (SSE)",
+		pollTooltip: "轮询同步中",
+		revLabel: (n) => `第 ${n} 版`,
 		noMatches: "没有匹配项",
 		switchLang: "切换语言 → English",
 		switchThemeLight: "切换到亮色模式",
@@ -55,6 +66,8 @@ const DICT = {
 		markedOpen: "已恢复为待评审",
 		exportedDecisions: "已保存 decisions.md 并复制到剪贴板",
 		downloadingSnapshot: "正在下载离线 HTML 快照",
+		handoffPrompt: (slug, secId, dec, tot, needs) =>
+			`评审板更新 [${slug} / ${secId}]：已完成 ${dec}/${tot} 项表态，${needs} 条评论待回复。请读取 comments.json 和 votes.json 逐条回复并继续推进。`,
 		agentRepliedOne: (label) => `Agent 回复了「${label}」`,
 		agentRepliedMany: (n) => `Agent 新增了 ${n} 条回复`,
 		statusLabels: {
@@ -72,6 +85,8 @@ const DICT = {
 		sessionsSub: "Local alignment boards in this workspace.",
 		emptySessionsTitle: "No review sessions yet",
 		emptySessionsBody: "Ask your coding agent to initialize a board, or run",
+		waitingTitle: "Waiting for sections",
+		waitingBody: "No Markdown files in sections/ yet. They appear live as your agent writes them.",
 		decided: "Decided",
 		openNotes: "Open notes",
 		sections: "sections",
@@ -93,6 +108,7 @@ const DICT = {
 		reopen: "Reopen",
 		show: "Show",
 		resolved: "Resolved",
+		comment: "Comment",
 		commentPropPlaceholder: "Notes, caveats, or another idea… (⌘↩)",
 		commentBlockPlaceholder: "Add a comment… (⌘↩)",
 		doneTitle: "Done with this section?",
@@ -101,6 +117,14 @@ const DICT = {
 		reviewedBtn: "✓ Reviewed",
 		nextPrefix: "Next: ",
 		cmdPlaceholder: "Jump to section, proposal, or action…",
+		cmdGroups: { sections: "Sections", proposals: "Proposals", actions: "Actions" },
+		cmdTitle: "Command palette (⌘K)",
+		soundTitle: "Tactile sound (m)",
+		themeTitle: "Toggle theme (d)",
+		langTitle: "Switch language",
+		liveTooltip: "Live SSE sync",
+		pollTooltip: "Polling sync",
+		revLabel: (n) => `rev ${n}`,
 		noMatches: "No matches",
 		switchLang: "Switch language → 中文",
 		switchThemeLight: "Switch to Light mode",
@@ -114,6 +138,8 @@ const DICT = {
 		markedOpen: "Marked open for review",
 		exportedDecisions: "Saved decisions.md & copied to clipboard",
 		downloadingSnapshot: "Downloading offline HTML snapshot",
+		handoffPrompt: (slug, secId, dec, tot, needs) =>
+			`Review Board update [${slug} / ${secId}]: ${dec}/${tot} proposals voted, ${needs} comments awaiting reply. Please read comments.json & votes.json, reply inline, and continue.`,
 		agentRepliedOne: (label) => `Agent replied on "${label}"`,
 		agentRepliedMany: (n) => `Agent added ${n} new replies`,
 		statusLabels: {
@@ -136,17 +162,27 @@ function detectLang() {
 }
 
 let lang = detectLang();
+let manualLangOverride = false;
+try {
+	manualLangOverride = Boolean(localStorage.getItem("rb-lang"));
+} catch {}
 document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
 const t = (key) => DICT[lang][key];
 
-function toggleLang() {
+async function toggleLang() {
 	lang = lang === "zh" ? "en" : "zh";
+	manualLangOverride = true;
 	document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
 	try {
 		localStorage.setItem("rb-lang", lang);
 	} catch {}
 	playSound("tick");
-	render();
+	if (state.sessionId) {
+		await loadSession(state.sessionId);
+	} else {
+		await loadSessionsList();
+		render();
+	}
 }
 
 const ICONS = {
@@ -339,7 +375,7 @@ function detectNewAgentReplies(session) {
 }
 
 async function loadSessionsList() {
-	const data = await api("/api/sessions");
+	const data = await api(`/api/sessions?lang=${encodeURIComponent(lang)}`);
 	state.sessions = data.sessions || [];
 }
 
@@ -354,8 +390,14 @@ async function loadSession(slug, { silent = false } = {}) {
 	const prevMarkdown = prevSec?.markdown;
 	const prevSecId = prevSec?.id;
 
-	const raw = await api(`/api/sessions/${encodeURIComponent(slug)}`);
+	const raw = await api(`/api/sessions/${encodeURIComponent(slug)}?lang=${encodeURIComponent(lang)}`);
 	const session = hydrateSession(raw);
+	// For single-language sessions, align UI chrome automatically to the document's language to prevent mixed-language UI
+	const supported = session.board?.locales || [];
+	if (supported.length === 1 && (supported[0] === "zh" || supported[0] === "en") && !manualLangOverride) {
+		lang = supported[0];
+		document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+	}
 	const switching = state.sessionId !== slug;
 	state.sessionId = slug;
 	state.session = session;
@@ -537,7 +579,13 @@ async function markSectionDoneAndCopy(sec) {
 		if (nextStatus === "reviewed") {
 			playSound("success");
 			const updated = getActiveSection();
-			const prompt = `Review Board update [${state.sessionId} / ${updated.id}]: ${updated.decidedCount}/${updated.proposalsCount} proposals voted, ${updated.needsReply} comments awaiting reply. Please read comments.json & votes.json, reply inline, and continue.`;
+			const prompt = t("handoffPrompt")(
+				state.sessionId,
+				updated.id,
+				updated.decidedCount,
+				updated.proposalsCount,
+				updated.needsReply,
+			);
 			const copied = await copyText(prompt);
 			toast(copied ? t("copiedHandoff") : t("reviewedBtn"));
 		} else {
@@ -552,7 +600,7 @@ async function markSectionDoneAndCopy(sec) {
 async function exportDecisions() {
 	if (!state.sessionId) return;
 	try {
-		const res = await api(`/api/sessions/${encodeURIComponent(state.sessionId)}/export/decisions`, {
+		const res = await api(`/api/sessions/${encodeURIComponent(state.sessionId)}/export/decisions?lang=${encodeURIComponent(lang)}`, {
 			method: "POST",
 		});
 		playSound("success");
@@ -566,7 +614,7 @@ async function exportDecisions() {
 function downloadSnapshot() {
 	if (!state.sessionId) return;
 	playSound("tick");
-	window.location.href = `/api/sessions/${encodeURIComponent(state.sessionId)}/export/snapshot`;
+	window.location.href = `/api/sessions/${encodeURIComponent(state.sessionId)}/export/snapshot?lang=${encodeURIComponent(lang)}`;
 	toast(t("downloadingSnapshot"));
 }
 
@@ -684,7 +732,7 @@ function renderBlock(secId, block, proposalCounter) {
 	const key = `${secId}::${block.id}`;
 	const thread = state.session?.comments?.threads?.[key];
 	const count = thread?.messages?.length || 0;
-	const triggerBtn = `<button type="button" class="rb-block-trigger${count ? " has-thread" : ""}" title="Comment" data-action="open-composer" data-sec="${escapeHtml(secId)}" data-anchor="${escapeHtml(block.id)}" data-label="${escapeHtml(block.label || block.id)}">${ICONS.comment}</button>`;
+	const triggerBtn = `<button type="button" class="rb-block-trigger${count ? " has-thread" : ""}" title="${escapeHtml(t("comment"))}" data-action="open-composer" data-sec="${escapeHtml(secId)}" data-anchor="${escapeHtml(block.id)}" data-label="${escapeHtml(block.label || block.id)}">${ICONS.comment}</button>`;
 
 	let inner = "";
 	let extraClass = "";
@@ -884,8 +932,9 @@ function renderHome() {
         <span style="font-weight:600;font-size:14px">${t("boardTitle")}</span>
       </div>
       <div class="rb-topbar-right">
-        <button type="button" class="rb-icon-btn${isSoundEnabled() ? " is-on" : ""}" data-action="toggle-sound" title="Sound (m)">${isSoundEnabled() ? ICONS.soundOn : ICONS.soundOff}</button>
-        <button type="button" class="rb-icon-btn" data-action="toggle-theme" title="Theme (d)">${isDark() ? ICONS.sun : ICONS.moon}</button>
+        <button type="button" class="rb-btn rb-btn-ghost" style="height:30px;padding:0 9px;font-size:12px" data-action="toggle-lang" title="${escapeHtml(t("langTitle"))}">${lang === "zh" ? "EN" : "中文"}</button>
+        <button type="button" class="rb-icon-btn${isSoundEnabled() ? " is-on" : ""}" data-action="toggle-sound" title="${escapeHtml(t("soundTitle"))}">${isSoundEnabled() ? ICONS.soundOn : ICONS.soundOff}</button>
+        <button type="button" class="rb-icon-btn" data-action="toggle-theme" title="${escapeHtml(t("themeTitle"))}">${isDark() ? ICONS.sun : ICONS.moon}</button>
       </div>
     </header>
     <main class="rb-home">
@@ -901,10 +950,11 @@ function renderCommandPalette() {
 	const q = state.cmdQuery.trim().toLowerCase();
 	const items = [];
 
+	const g = t("cmdGroups");
 	for (const sec of state.session.sections) {
 		if (sec.ready === false) continue;
 		items.push({
-			group: "Sections",
+			group: g.sections,
 			label: sec.title,
 			sub: t("statusLabels")[sec.status] || sec.status,
 			action: () => selectSection(sec.id),
@@ -912,7 +962,7 @@ function renderCommandPalette() {
 		for (const p of sec.parsed.proposals || []) {
 			const sel = state.session.votes?.votes?.[p.id]?.selected || [];
 			items.push({
-				group: "Proposals",
+				group: g.proposals,
 				label: p.title || p.id,
 				sub: sel.length ? sel.join(", ") : "—",
 				action: () => {
@@ -924,12 +974,12 @@ function renderCommandPalette() {
 	}
 
 	items.push(
-		{ group: "Actions", label: t("exportDecisions"), sub: "ADR", action: exportDecisions },
-		{ group: "Actions", label: t("offlineSnapshot"), sub: ".html", action: downloadSnapshot },
-		{ group: "Actions", label: isDark() ? t("switchThemeLight") : t("switchThemeDark"), sub: "d", action: toggleTheme },
-		{ group: "Actions", label: isSoundEnabled() ? t("muteSound") : t("enableSound"), sub: "m", action: toggleSound },
-		{ group: "Actions", label: t("switchLang"), sub: "i18n", action: toggleLang },
-		{ group: "Actions", label: t("allSessions"), sub: "/", action: goHome },
+		{ group: g.actions, label: t("exportDecisions"), sub: "ADR", action: exportDecisions },
+		{ group: g.actions, label: t("offlineSnapshot"), sub: ".html", action: downloadSnapshot },
+		{ group: g.actions, label: isDark() ? t("switchThemeLight") : t("switchThemeDark"), sub: "d", action: toggleTheme },
+		{ group: g.actions, label: isSoundEnabled() ? t("muteSound") : t("enableSound"), sub: "m", action: toggleSound },
+		{ group: g.actions, label: t("switchLang"), sub: "ZH/EN", action: toggleLang },
+		{ group: g.actions, label: t("allSessions"), sub: "/", action: goHome },
 	);
 
 	const filtered = q
@@ -968,7 +1018,7 @@ function render() {
 	const proposalCounter = { value: 0 };
 	const blocksHtml = sec
 		? sec.parsed.blocks.map((b) => renderBlock(sec.id, b, proposalCounter)).join("\n")
-		: `<div class="rb-callout"><div class="rb-callout-title">Waiting for sections</div><div class="rb-callout-body">No Markdown files in <code>sections/</code> yet.</div></div>`;
+		: `<div class="rb-callout"><div class="rb-callout-title">${t("waitingTitle")}</div><div class="rb-callout-body">${t("waitingBody")}</div></div>`;
 
 	appEl.innerHTML = `
     <div class="rb-drawer-backdrop${state.drawerOpen ? " is-open" : ""}" data-action="close-drawer"></div>
@@ -982,7 +1032,7 @@ function render() {
               <div class="rb-brand-sub">${escapeHtml(session.id)}</div>
             </span>
           </button>
-          <span class="rb-live-dot${state.liveConnected ? " is-live" : ""}" title="${state.liveConnected ? "Live SSE" : "Polling"}"></span>
+          <span class="rb-live-dot${state.liveConnected ? " is-live" : ""}" title="${escapeHtml(state.liveConnected ? t("liveTooltip") : t("pollTooltip"))}"></span>
         </div>
 
         <div class="rb-progress-card">
@@ -1015,12 +1065,13 @@ function render() {
           </div>
           <div class="rb-topbar-right">
             <span class="rb-sync-whisper" id="rb-sync-whisper"></span>
-            <button type="button" class="rb-btn" data-action="open-cmd" title="Command palette">
+            <button type="button" class="rb-btn" data-action="open-cmd" title="${escapeHtml(t("cmdTitle"))}">
               ${ICONS.search}
               <span class="rb-kbd">⌘K</span>
             </button>
-            <button type="button" class="rb-icon-btn${isSoundEnabled() ? " is-on" : ""}" data-action="toggle-sound" title="Sound (m)">${isSoundEnabled() ? ICONS.soundOn : ICONS.soundOff}</button>
-            <button type="button" class="rb-icon-btn" data-action="toggle-theme" title="Theme (d)">${isDark() ? ICONS.sun : ICONS.moon}</button>
+            <button type="button" class="rb-btn rb-btn-ghost" style="height:30px;padding:0 9px;font-size:12px" data-action="toggle-lang" title="${escapeHtml(t("langTitle"))}">${lang === "zh" ? "EN" : "中文"}</button>
+            <button type="button" class="rb-icon-btn${isSoundEnabled() ? " is-on" : ""}" data-action="toggle-sound" title="${escapeHtml(t("soundTitle"))}">${isSoundEnabled() ? ICONS.soundOn : ICONS.soundOff}</button>
+            <button type="button" class="rb-icon-btn" data-action="toggle-theme" title="${escapeHtml(t("themeTitle"))}">${isDark() ? ICONS.sun : ICONS.moon}</button>
           </div>
         </header>
 
@@ -1030,7 +1081,7 @@ function render() {
 							? `<div class="rb-section-meta">
                   <span class="rb-status-dot status-${escapeHtml(sec.status)}">${escapeHtml(t("statusLabels")[sec.status] || sec.status)}</span>
                   <span>·</span>
-                  <span>rev ${sec.revision || 1}</span>
+                  <span>${escapeHtml(t("revLabel")(sec.revision || 1))}</span>
                 </div>`
 							: ""
 					}
@@ -1131,6 +1182,9 @@ appEl.addEventListener("click", (e) => {
 			break;
 		case "toggle-sound":
 			toggleSound();
+			break;
+		case "toggle-lang":
+			toggleLang();
 			break;
 		case "open-cmd":
 			state.cmdOpen = true;
