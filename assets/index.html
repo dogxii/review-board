@@ -10,6 +10,8 @@
 				const t = localStorage.getItem("rb-theme");
 				if (t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches)) {
 					document.documentElement.classList.add("dark");
+				} else if (t === "paper") {
+					document.documentElement.classList.add("paper");
 				}
 			} catch {}
 		</script>

@@ -71,6 +71,37 @@
 	--pk-font-mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 
+.paper {
+	color-scheme: light;
+	/* Warm editorial book paper — gentle contrast for long reading */
+	--pk-bg: #f4f0e8;
+	--pk-stage: #fbf9f4;
+	--pk-surface: #fbf9f4;
+	--pk-raised: #fdfbf7;
+	--pk-fill: #ebe5d8;
+	--pk-fill-hover: #e2dacb;
+	--pk-field: #eee8dc;
+	--pk-field-hover: #e6dfd1;
+	--pk-field-focus: #f6f2e8;
+
+	--pk-fg: #231f1a;
+	--pk-fg-2: #6c6458;
+	--pk-fg-3: #9a9182;
+
+	--pk-accent: #2b63c9;
+	--pk-accent-soft: color-mix(in oklab, var(--pk-accent) 11%, transparent);
+	--pk-success: #2a8f49;
+	--pk-hairline: rgb(56 44 26 / 0.09);
+
+	--pk-shadow-card: 0 0 0 0.5px rgb(56 44 26 / 0.09), 0 1px 2px rgb(56 44 26 / 0.025);
+	--pk-shadow-pill: 0 0 0 0.5px rgb(56 44 26 / 0.09), 0 1px 2px rgb(56 44 26 / 0.05);
+	--pk-shadow-float:
+		0 0 0 0.5px rgb(56 44 26 / 0.1), 0 10px 30px -8px rgb(56 44 26 / 0.16);
+
+	--rb-msg-human: #eae7df;
+	--rb-msg-agent: #f3ebd9;
+}
+
 .dark {
 	color-scheme: dark;
 	/* Exact PawKit dark tokens */
@@ -349,6 +380,35 @@ button {
 	height: 0.5px;
 	background: var(--pk-hairline);
 	margin: 4px 8px;
+}
+
+.rb-theme-row {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 3px;
+	padding: 3px;
+	margin: 2px 4px 4px;
+	border-radius: 9px;
+	background: var(--pk-fill);
+}
+
+.rb-theme-opt {
+	height: 26px;
+	border-radius: 6px;
+	font-size: 12px;
+	font-weight: 500;
+	color: var(--pk-fg-2);
+	transition: background 110ms var(--pk-ease), color 110ms var(--pk-ease);
+}
+
+.rb-theme-opt:hover {
+	color: var(--pk-fg);
+}
+
+.rb-theme-opt.is-active {
+	background: var(--pk-surface);
+	color: var(--pk-fg);
+	box-shadow: var(--pk-shadow-pill);
 }
 
 /* ── Centered Reading Canvas ─────────────────────────────────────────────────── */

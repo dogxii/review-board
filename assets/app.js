@@ -45,8 +45,8 @@ const DICT = {
 		noMatches: "没有匹配项",
 		switchLang: "切换语言",
 		langBadge: "English",
-		themeLight: "切换到亮色",
-		themeDark: "切换到暗色",
+		themeLabel: "切换主题",
+		themeNames: { light: "浅色", paper: "暖纸", dark: "深色" },
 		soundLabel: "触感微音效",
 		soundStateOn: "开",
 		soundStateOff: "关",
@@ -107,8 +107,8 @@ const DICT = {
 		noMatches: "No matches",
 		switchLang: "Language",
 		langBadge: "中文",
-		themeLight: "Light mode",
-		themeDark: "Dark mode",
+		themeLabel: "Theme",
+		themeNames: { light: "Light", paper: "Paper", dark: "Dark" },
 		soundLabel: "Tactile sound",
 		soundStateOn: "On",
 		soundStateOff: "Off",
@@ -222,19 +222,28 @@ async function copyText(text) {
 	}
 }
 
-function isDark() {
-	return document.documentElement.classList.contains("dark");
+const THEMES = ["light", "paper", "dark"];
+
+function getTheme() {
+	if (document.documentElement.classList.contains("dark")) return "dark";
+	if (document.documentElement.classList.contains("paper")) return "paper";
+	return "light";
 }
 
-function toggleTheme() {
-	const next = !isDark();
-	document.documentElement.classList.toggle("dark", next);
+function setTheme(next) {
+	if (!THEMES.includes(next)) return;
+	document.documentElement.classList.remove("dark", "paper");
+	if (next !== "light") document.documentElement.classList.add(next);
 	try {
-		localStorage.setItem("rb-theme", next ? "dark" : "light");
+		localStorage.setItem("rb-theme", next);
 	} catch {}
-	state.menuOpen = false;
-	playSound(next ? "toggleOff" : "toggleOn");
+	playSound(next === "dark" ? "toggleOff" : "toggleOn");
 	render();
+}
+
+function cycleTheme() {
+	const idx = THEMES.indexOf(getTheme());
+	setTheme(THEMES[(idx + 1) % THEMES.length]);
 }
 
 function toggleSound() {
@@ -835,7 +844,12 @@ function renderSectionFooter(session, sec) {
 
 function renderOverflowMenu() {
 	if (!state.menuOpen) return "";
+	const curTheme = getTheme();
+	const tn = t("themeNames");
 	return `<div class="rb-menu" onclick="event.stopPropagation()">
+    <div class="rb-theme-row" role="radiogroup" aria-label="${escapeHtml(t("themeLabel"))}">
+      ${THEMES.map((th) => `<button type="button" class="rb-theme-opt${curTheme === th ? " is-active" : ""}" data-action="set-theme" data-theme="${th}">${escapeHtml(tn[th])}</button>`).join("")}
+    </div>
     ${
 			state.session
 				? `<button type="button" class="rb-menu-item" data-action="open-cmd"><span>${t("cmdOpen")}</span><span class="rb-menu-sub">⌘K</span></button>
@@ -845,7 +859,6 @@ function renderOverflowMenu() {
 				: ""
 		}
     <button type="button" class="rb-menu-item" data-action="toggle-lang"><span>${t("switchLang")}</span><span class="rb-menu-sub">${t("langBadge")}</span></button>
-    <button type="button" class="rb-menu-item" data-action="toggle-theme"><span>${isDark() ? t("themeLight") : t("themeDark")}</span><span class="rb-menu-sub">d</span></button>
     <button type="button" class="rb-menu-item" data-action="toggle-sound"><span>${t("soundLabel")}</span><span class="rb-menu-sub">${isSoundEnabled() ? t("soundStateOn") : t("soundStateOff")}</span></button>
     ${
 			state.session
@@ -884,11 +897,17 @@ function renderCommandPalette() {
 		}
 	}
 
+	const tn = t("themeNames");
 	items.push(
 		{ group: g.actions, label: t("exportDecisions"), sub: "ADR", action: exportDecisions },
 		{ group: g.actions, label: t("offlineSnapshot"), sub: ".html", action: downloadSnapshot },
 		{ group: g.actions, label: `${t("switchLang")} → ${t("langBadge")}`, sub: "ZH/EN", action: toggleLang },
-		{ group: g.actions, label: isDark() ? t("themeLight") : t("themeDark"), sub: "d", action: toggleTheme },
+		...THEMES.map((th) => ({
+			group: g.actions,
+			label: `${t("themeLabel")}: ${tn[th]}`,
+			sub: th === getTheme() ? "✓" : "d",
+			action: () => setTheme(th),
+		})),
 		{ group: g.actions, label: t("soundLabel"), sub: isSoundEnabled() ? t("soundStateOn") : t("soundStateOff"), action: toggleSound },
 		{ group: g.actions, label: t("allSessions"), sub: "/", action: goHome },
 	);
@@ -1081,8 +1100,8 @@ appEl.addEventListener("click", (e) => {
 			state.menuOpen = !state.menuOpen;
 			render();
 			break;
-		case "toggle-theme":
-			toggleTheme();
+		case "set-theme":
+			setTheme(btn.dataset.theme);
 			break;
 		case "toggle-sound":
 			toggleSound();
@@ -1224,7 +1243,7 @@ window.addEventListener("keydown", (e) => {
 	if (inInput || e.metaKey || e.ctrlKey || e.altKey) return;
 
 	if (e.key === "d") {
-		toggleTheme();
+		cycleTheme();
 		return;
 	}
 	if (e.key === "m") {
