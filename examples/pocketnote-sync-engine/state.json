@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "sections": {
+    "01-transport-and-flow": {
+      "status": "revised",
+      "revision": 2,
+      "updatedAt": "2026-12-07T08:14:00Z"
+    },
+    "02-conflict-and-rollout": {
+      "status": "ready",
+      "revision": 1,
+      "updatedAt": "2026-12-07T08:00:00Z"
+    }
+  }
+}

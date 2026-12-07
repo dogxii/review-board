@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "id": "pocketnote-sync-engine",
+  "title": "PocketNote Sync Engine Redesign",
+  "subtitle": "Replacing 5s HTTP polling with local-first delta sync across web, desktop, and mobile",
+  "mode": "architecture",
+  "createdAt": "2026-12-07T08:00:00Z",
+  "sections": [
+    {
+      "id": "01-transport-and-flow",
+      "title": "Transport & Data Flow",
+      "file": "sections/01-transport-and-flow.md"
+    },
+    {
+      "id": "02-conflict-and-rollout",
+      "title": "Conflict Resolution & Rollout",
+      "file": "sections/02-conflict-and-rollout.md"
+    }
+  ]
+}

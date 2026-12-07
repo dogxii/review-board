@@ -1,0 +1,477 @@
+import fs from "node:fs";
+import path from "node:path";
+import crypto from "node:crypto";
+import { parseSectionMarkdown, escapeHtml, renderInline } from "../assets/parser.mjs";
+
+export const DEFAULT_ROOT_NAME = ".review-board";
+
+export function isValidSlug(slug) {
+	return typeof slug === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/.test(slug) && !slug.includes("..");
+}
+
+export function resolveSessionDir(rootDir, slug) {
+	if (!isValidSlug(slug)) {
+		throw new Error(`Invalid session id: ${slug}`);
+	}
+	const resolvedRoot = path.resolve(rootDir);
+	const resolvedSession = path.resolve(resolvedRoot, slug);
+	if (!resolvedSession.startsWith(resolvedRoot + path.sep)) {
+		throw new Error(`Path traversal rejected: ${slug}`);
+	}
+	return resolvedSession;
+}
+
+export function readJsonSafe(filePath, fallback) {
+	try {
+		if (!fs.existsSync(filePath)) return structuredClone(fallback);
+		const raw = fs.readFileSync(filePath, "utf8");
+		if (!raw.trim()) return structuredClone(fallback);
+		return JSON.parse(raw);
+	} catch {
+		return structuredClone(fallback);
+	}
+}
+
+export function writeJsonAtomic(filePath, data) {
+	const dir = path.dirname(filePath);
+	fs.mkdirSync(dir, { recursive: true });
+	const tmp = `${filePath}.${process.pid}.${crypto.randomBytes(4).toString("hex")}.tmp`;
+	fs.writeFileSync(tmp, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+	fs.renameSync(tmp, filePath);
+}
+
+export function ensureSessionFiles(sessionDir, meta = {}) {
+	fs.mkdirSync(path.join(sessionDir, "sections"), { recursive: true });
+	const slug = path.basename(sessionDir);
+
+	const boardPath = path.join(sessionDir, "board.json");
+	if (!fs.existsSync(boardPath)) {
+		writeJsonAtomic(boardPath, {
+			version: 1,
+			id: slug,
+			title: meta.title || slug.replace(/[-_]+/g, " "),
+			subtitle: meta.subtitle || "",
+			mode: meta.mode || "architecture",
+			createdAt: new Date().toISOString(),
+			sections: [],
+		});
+	}
+
+	const commentsPath = path.join(sessionDir, "comments.json");
+	if (!fs.existsSync(commentsPath)) {
+		writeJsonAtomic(commentsPath, { version: 1, threads: {} });
+	}
+
+	const votesPath = path.join(sessionDir, "votes.json");
+	if (!fs.existsSync(votesPath)) {
+		writeJsonAtomic(votesPath, { version: 1, votes: {} });
+	}
+
+	const statePath = path.join(sessionDir, "state.json");
+	if (!fs.existsSync(statePath)) {
+		writeJsonAtomic(statePath, { version: 1, sections: {} });
+	}
+}
+
+/**
+ * Discover sections from board.json + sections/*.md (auto-merging any new .md files).
+ */
+export function loadSessionSections(sessionDir, board) {
+	const sectionsDir = path.join(sessionDir, "sections");
+	const manifestList = Array.isArray(board.sections) ? board.sections : [];
+	const byId = new Map();
+	const ordered = [];
+
+	for (const entry of manifestList) {
+		if (!entry || !entry.id) continue;
+		const rel = entry.file || `sections/${entry.id}.md`;
+		const abs = path.resolve(sessionDir, rel);
+		if (!abs.startsWith(path.resolve(sessionDir) + path.sep)) continue;
+		if (!fs.existsSync(abs)) continue;
+		const item = { id: entry.id, title: entry.title || "", file: rel, absPath: abs };
+		byId.set(entry.id, item);
+		ordered.push(item);
+	}
+
+	if (fs.existsSync(sectionsDir)) {
+		const files = fs
+			.readdirSync(sectionsDir)
+			.filter((f) => f.endsWith(".md") || f.endsWith(".html"))
+			.sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+		for (const fname of files) {
+			const id = fname.replace(/\.(md|html)$/i, "");
+			if (byId.has(id)) continue;
+			const rel = `sections/${fname}`;
+			const abs = path.join(sectionsDir, fname);
+			const item = { id, title: "", file: rel, absPath: abs };
+			byId.set(id, item);
+			ordered.push(item);
+		}
+	}
+
+	return ordered.map((sec) => {
+		const raw = fs.readFileSync(sec.absPath, "utf8");
+		const stat = fs.statSync(sec.absPath);
+		const parsed = parseSectionMarkdown(raw);
+		const title = sec.title || parsed.title || sec.id.replace(/^\d+[-_]/, "").replace(/[-_]+/g, " ");
+		return {
+			id: sec.id,
+			title,
+			file: sec.file,
+			updatedAt: stat.mtime.toISOString(),
+			raw,
+			parsed,
+		};
+	});
+}
+
+export function loadSessionFull(rootDir, slug) {
+	const sessionDir = resolveSessionDir(rootDir, slug);
+	if (!fs.existsSync(sessionDir)) {
+		throw new Error(`Session not found: ${slug}`);
+	}
+	const board = readJsonSafe(path.join(sessionDir, "board.json"), {
+		version: 1,
+		id: slug,
+		title: slug,
+		subtitle: "",
+		mode: "architecture",
+		sections: [],
+	});
+	const comments = readJsonSafe(path.join(sessionDir, "comments.json"), { version: 1, threads: {} });
+	const votes = readJsonSafe(path.join(sessionDir, "votes.json"), { version: 1, votes: {} });
+	const state = readJsonSafe(path.join(sessionDir, "state.json"), { version: 1, sections: {} });
+	const sections = loadSessionSections(sessionDir, board);
+
+	const threads = comments.threads || {};
+	const voteMap = votes.votes || {};
+	const sectionStates = state.sections || {};
+
+	// Compute summary metrics across sections
+	let totalProposals = 0;
+	let decidedProposals = 0;
+	let openThreads = 0;
+	let needsReplyThreads = 0;
+
+	for (const sec of sections) {
+		for (const prop of sec.parsed.proposals) {
+			totalProposals++;
+			const v = voteMap[prop.id];
+			if (v && Array.isArray(v.selected) && v.selected.length > 0) {
+				decidedProposals++;
+			}
+		}
+	}
+
+	for (const thread of Object.values(threads)) {
+		if (!thread || !Array.isArray(thread.messages) || thread.messages.length === 0) continue;
+		if (thread.status !== "resolved") {
+			openThreads++;
+			const last = thread.messages[thread.messages.length - 1];
+			if (last?.author === "human") needsReplyThreads++;
+		}
+	}
+
+	return {
+		id: slug,
+		dir: sessionDir,
+		board: { ...board, id: slug },
+		sections: sections.map((s) => {
+			const st = sectionStates[s.id] || {};
+			const secThreads = Object.values(threads).filter((t) => t.sectionId === s.id);
+			const secOpen = secThreads.filter((t) => t.status !== "resolved" && t.messages?.length > 0).length;
+			const secNeedsReply = secThreads.filter(
+				(t) => t.status !== "resolved" && t.messages?.length > 0 && t.messages[t.messages.length - 1]?.author === "human",
+			).length;
+			const secDecided = s.parsed.proposals.filter((p) => (voteMap[p.id]?.selected || []).length > 0).length;
+			return {
+				id: s.id,
+				title: s.title,
+				file: s.file,
+				updatedAt: s.updatedAt,
+				status: st.status || "ready",
+				revision: st.revision || 1,
+				proposalsCount: s.parsed.proposals.length,
+				decidedCount: secDecided,
+				openThreads: secOpen,
+				needsReply: secNeedsReply,
+				markdown: s.raw,
+				parsed: s.parsed,
+			};
+		}),
+		comments,
+		votes,
+		state,
+		summary: {
+			sectionsCount: sections.length,
+			totalProposals,
+			decidedProposals,
+			openThreads,
+			needsReplyThreads,
+		},
+	};
+}
+
+export function listSessions(rootDir) {
+	const resolvedRoot = path.resolve(rootDir);
+	if (!fs.existsSync(resolvedRoot)) return [];
+	const entries = fs.readdirSync(resolvedRoot, { withFileTypes: true });
+	const sessions = [];
+	for (const entry of entries) {
+		if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
+		if (!isValidSlug(entry.name)) continue;
+		const sessionDir = path.join(resolvedRoot, entry.name);
+		const hasBoard = fs.existsSync(path.join(sessionDir, "board.json"));
+		const hasSections = fs.existsSync(path.join(sessionDir, "sections"));
+		if (!hasBoard && !hasSections) continue;
+		try {
+			const full = loadSessionFull(resolvedRoot, entry.name);
+			sessions.push({
+				id: full.id,
+				title: full.board.title || full.id,
+				subtitle: full.board.subtitle || "",
+				mode: full.board.mode || "architecture",
+				createdAt: full.board.createdAt || null,
+				summary: full.summary,
+			});
+		} catch {
+			// Skip malformed folder
+		}
+	}
+	sessions.sort((a, b) => (b.createdAt || "").localeCompare(a.createdAt || "") || a.id.localeCompare(b.id));
+	return sessions;
+}
+
+/**
+ * Generate clean ADR-style decisions.md from a session.
+ */
+export function generateDecisionsMarkdown(session) {
+	const lines = [];
+	const now = new Date().toISOString().slice(0, 10);
+	lines.push(`# Decisions — ${session.board.title || session.id}`);
+	lines.push("");
+	if (session.board.subtitle) {
+		lines.push(`> ${session.board.subtitle}`);
+		lines.push("");
+	}
+	lines.push(
+		`- **Session**: \`${session.id}\``,
+		`- **Exported**: ${now}`,
+		`- **Progress**: ${session.summary.decidedProposals}/${session.summary.totalProposals} proposals decided · ${session.summary.openThreads} open comment threads`,
+		"",
+	);
+
+	const voteMap = session.votes?.votes || {};
+	const threads = session.comments?.threads || {};
+
+	for (const sec of session.sections) {
+		lines.push(`## ${sec.title}`);
+		lines.push("");
+
+		if (sec.parsed.proposals.length === 0) {
+			lines.push("_No formal proposals in this section._");
+			lines.push("");
+		}
+
+		for (const prop of sec.parsed.proposals) {
+			const vote = voteMap[prop.id];
+			const selectedKeys = Array.isArray(vote?.selected) ? vote.selected : [];
+			const selectedOpts = prop.options.filter((o) => selectedKeys.includes(o.key));
+			const statusLabel = selectedOpts.length > 0 ? selectedOpts.map((o) => `${o.key}: ${o.title}`).join("; ") : "Undecided";
+
+			lines.push(`### ${prop.title || prop.id} (\`${prop.id}\`)`);
+			lines.push("");
+			lines.push(`- **Decision**: **${statusLabel}**`);
+			if (prop.recommended?.length) {
+				lines.push(`- **Agent Recommendation**: ${prop.recommended.join(", ")}`);
+			}
+			if (prop.current) lines.push(`- **Current State**: ${prop.current}`);
+			if (prop.problem) lines.push(`- **Problem**: ${prop.problem}`);
+
+			const rejected = prop.options.filter((o) => !selectedKeys.includes(o.key));
+			if (selectedOpts.length > 0 && rejected.length > 0) {
+				lines.push(`- **Alternatives Not Chosen**: ${rejected.map((o) => `${o.key} (${o.title})`).join(", ")}`);
+			}
+
+			const thread = threads[`${sec.id}::${prop.id}`];
+			if (thread && thread.messages?.length) {
+				lines.push("");
+				lines.push("**Discussion notes:**");
+				for (const msg of thread.messages) {
+					const who = msg.author === "agent" ? "Agent" : "Reviewer";
+					lines.push(`- **${who}**: ${msg.body.replace(/\n+/g, " ")}`);
+				}
+			}
+			lines.push("");
+		}
+
+		// Non-proposal comment threads in this section
+		const otherThreads = Object.values(threads).filter(
+			(t) => t.sectionId === sec.id && t.messages?.length > 0 && !sec.parsed.proposals.some((p) => p.id === t.anchorId),
+		);
+		if (otherThreads.length > 0) {
+			lines.push("### Section Notes");
+			lines.push("");
+			for (const t of otherThreads) {
+				const tag = t.status === "resolved" ? "resolved" : "open";
+				lines.push(`- **${t.anchorLabel || t.anchorId}** _(${tag})_`);
+				for (const msg of t.messages) {
+					const who = msg.author === "agent" ? "Agent" : "Reviewer";
+					lines.push(`  - **${who}**: ${msg.body.replace(/\n+/g, " ")}`);
+				}
+			}
+			lines.push("");
+		}
+	}
+
+	return `${lines.join("\n").trim()}\n`;
+}
+
+/**
+ * Generate a 100% self-contained, offline HTML snapshot of a session (safe to share).
+ */
+export function generateSnapshotHtml(session, styleCssText = "") {
+	const voteMap = session.votes?.votes || {};
+	const threads = session.comments?.threads || {};
+
+	const renderThread = (secId, anchorId) => {
+		const t = threads[`${secId}::${anchorId}`];
+		if (!t || !t.messages?.length) return "";
+		const items = t.messages
+			.map(
+				(m) => `
+      <div class="rb-msg rb-msg-${escapeHtml(m.author)}">
+        <div class="rb-msg-meta">
+          <span class="rb-msg-author">${m.author === "agent" ? "Agent" : "Reviewer"}</span>
+        </div>
+        <div class="rb-msg-body">${renderInline(m.body).replace(/\n/g, "<br>")}</div>
+      </div>`,
+			)
+			.join("");
+		return `<div class="rb-thread rb-snapshot-thread">${items}</div>`;
+	};
+
+	const renderBlock = (secId, block) => {
+		switch (block.type) {
+			case "title":
+				return `<h1 class="rb-doc-title">${renderInline(block.text)}</h1>`;
+			case "heading": {
+				const tag = `h${Math.min(4, Math.max(2, block.level))}`;
+				return `<div class="rb-block"><${tag} id="${escapeHtml(block.id)}">${renderInline(block.text)}</${tag}>${renderThread(secId, block.id)}</div>`;
+			}
+			case "paragraph":
+				return `<div class="rb-block"><p>${renderInline(block.text)}</p>${renderThread(secId, block.id)}</div>`;
+			case "list": {
+				const tag = block.ordered ? "ol" : "ul";
+				const items = block.items.map((it) => `<li>${renderInline(it)}</li>`).join("");
+				return `<div class="rb-block"><${tag}>${items}</${tag}>${renderThread(secId, block.id)}</div>`;
+			}
+			case "blockquote":
+				return `<div class="rb-block"><blockquote>${renderInline(block.text).replace(/\n/g, "<br>")}</blockquote>${renderThread(secId, block.id)}</div>`;
+			case "code":
+				return `<div class="rb-block"><pre class="rb-code"><code>${escapeHtml(block.code)}</code></pre>${renderThread(secId, block.id)}</div>`;
+			case "table": {
+				const th = block.headers.map((h) => `<th>${renderInline(h)}</th>`).join("");
+				const trs = block.rows
+					.map((r) => `<tr>${r.map((c) => `<td>${renderInline(c)}</td>`).join("")}</tr>`)
+					.join("");
+				return `<div class="rb-block"><div class="rb-table-wrap"><table><thead><tr>${th}</tr></thead><tbody>${trs}</tbody></table></div>${renderThread(secId, block.id)}</div>`;
+			}
+			case "metrics": {
+				const cards = block.items
+					.map(
+						(m) => `
+          <div class="rb-metric">
+            <div class="rb-metric-label">${escapeHtml(m.label || "")}</div>
+            <div class="rb-metric-value">${escapeHtml(m.value || "")}</div>
+            ${m.delta ? `<div class="rb-metric-delta rb-tone-${escapeHtml(m.tone || "neutral")}">${escapeHtml(m.delta)}</div>` : ""}
+          </div>`,
+					)
+					.join("");
+				return `<div class="rb-block"><div class="rb-metrics">${cards}</div>${renderThread(secId, block.id)}</div>`;
+			}
+			case "callout":
+				return `<div class="rb-block"><div class="rb-callout rb-callout-${escapeHtml(block.tone)}">${block.title ? `<div class="rb-callout-title">${escapeHtml(block.title)}</div>` : ""}<div class="rb-callout-body">${renderInline(block.body).replace(/\n/g, "<br>")}</div></div>${renderThread(secId, block.id)}</div>`;
+			case "html":
+				return `<div class="rb-block"><div class="rb-visual">${block.html}</div>${renderThread(secId, block.id)}</div>`;
+			case "proposal": {
+				const p = block.proposal;
+				const selected = voteMap[p.id]?.selected || [];
+				const opts = p.options
+					.map((o) => {
+						const isSel = selected.includes(o.key);
+						const isRec = p.recommended?.includes(o.key);
+						return `
+            <div class="rb-opt${isSel ? " is-selected" : ""}">
+              <div class="rb-opt-key">${escapeHtml(o.key)}</div>
+              <div class="rb-opt-main">
+                <div class="rb-opt-head">
+                  <span class="rb-opt-title">${renderInline(o.title)}</span>
+                  ${isRec ? `<span class="rb-rec">Recommended</span>` : ""}
+                  ${isSel ? `<span class="rb-chosen">Selected</span>` : ""}
+                </div>
+                ${o.summary ? `<div class="rb-opt-summary">${renderInline(o.summary)}</div>` : ""}
+              </div>
+            </div>`;
+					})
+					.join("");
+				return `
+        <div class="rb-block">
+          <div class="rb-proposal">
+            <div class="rb-prop-head">
+              <h3 class="rb-prop-title">${renderInline(p.title || p.id)}</h3>
+              <span class="rb-prop-meta">${p.select === "multi" ? "Multi-select" : "Single choice"}</span>
+            </div>
+            ${p.current || p.problem ? `<div class="rb-prop-context">${p.current ? `<div><strong>Current:</strong> ${renderInline(p.current)}</div>` : ""}${p.problem ? `<div><strong>Problem:</strong> ${renderInline(p.problem)}</div>` : ""}</div>` : ""}
+            <div class="rb-opts">${opts}</div>
+          </div>
+          ${renderThread(secId, p.id)}
+        </div>`;
+			}
+			case "hr":
+				return `<hr class="rb-hr" />`;
+			default:
+				return "";
+		}
+	};
+
+	const sectionsHtml = session.sections
+		.map(
+			(sec) => `
+    <section class="rb-snapshot-section" id="${escapeHtml(sec.id)}">
+      <div class="rb-snapshot-sec-label">${escapeHtml(sec.title)} · ${escapeHtml(sec.status)}</div>
+      ${sec.parsed.blocks.map((b) => renderBlock(sec.id, b)).join("\n")}
+    </section>`,
+		)
+		.join("\n");
+
+	return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(session.board.title || session.id)} — Review Board Snapshot</title>
+  <style>
+${styleCssText}
+body { padding: 32px 20px 80px; }
+.rb-snapshot-wrap { max-width: 780px; margin: 0 auto; }
+.rb-snapshot-header { margin-bottom: 36px; }
+.rb-snapshot-badge { font-size: 12px; color: var(--pk-fg-2); margin-bottom: 8px; }
+.rb-snapshot-section { margin-bottom: 56px; }
+.rb-snapshot-sec-label { font-size: 12px; font-weight: 500; color: var(--pk-fg-3); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 12px; }
+.rb-snapshot-thread { margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <main class="rb-snapshot-wrap">
+    <header class="rb-snapshot-header">
+      <div class="rb-snapshot-badge">Review Board Snapshot · ${session.summary.decidedProposals}/${session.summary.totalProposals} decided · ${new Date().toISOString().slice(0, 10)}</div>
+      <h1 class="rb-doc-title">${escapeHtml(session.board.title || session.id)}</h1>
+      ${session.board.subtitle ? `<p style="color:var(--pk-fg-2);margin-top:8px">${escapeHtml(session.board.subtitle)}</p>` : ""}
+    </header>
+    ${sectionsHtml}
+  </main>
+</body>
+</html>`;
+}

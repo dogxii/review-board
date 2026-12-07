@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "threads": {
+    "01-transport-and-flow::p-transport": {
+      "sectionId": "01-transport-and-flow",
+      "anchorId": "p-transport",
+      "anchorLabel": "Proposal: Transport protocol for downstream deltas",
+      "status": "open",
+      "messages": [
+        {
+          "id": "m_demo_1",
+          "author": "human",
+          "body": "Option B looks right. One check: does our Nginx edge proxy buffer SSE responses by default?",
+          "createdAt": "2026-12-07T08:12:00Z"
+        },
+        {
+          "id": "m_demo_2",
+          "author": "agent",
+          "body": "Verified `infra/nginx/gateway.conf`: `proxy_buffering` is currently `on` globally. Adding `X-Accel-Buffering: no` on `/v2/sync/stream` plus `proxy_read_timeout 3600s` disables buffering cleanly without affecting REST routes.",
+          "createdAt": "2026-12-07T08:13:15Z"
+        }
+      ]
+    },
+    "01-transport-and-flow::sync-topology-diagram": {
+      "sectionId": "01-transport-and-flow",
+      "anchorId": "sync-topology-diagram",
+      "anchorLabel": "Architecture Diagram",
+      "status": "resolved",
+      "messages": [
+        {
+          "id": "m_demo_3",
+          "author": "human",
+          "body": "Will Postgres LISTEN/NOTIFY survive gateway reconnects?",
+          "createdAt": "2026-12-07T08:10:00Z"
+        },
+        {
+          "id": "m_demo_4",
+          "author": "agent",
+          "body": "Yes — LISTEN/NOTIFY is only a wake-up hint. On connect/reconnect, the client sends `Last-Event-ID` and the gateway replays missed deltas directly from the Postgres op-log table.",
+          "createdAt": "2026-12-07T08:10:40Z"
+        }
+      ]
+    }
+  }
+}

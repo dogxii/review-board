@@ -1,0 +1,39 @@
+{
+  "name": "review-board",
+  "version": "1.0.0",
+  "description": "Visual alignment and decision boards for coding agents. 100% local, zero dependencies, PawKit-crafted UI.",
+  "type": "module",
+  "license": "MIT",
+  "author": "Dogxi",
+  "bin": {
+    "review-board": "./scripts/cli.mjs"
+  },
+  "files": [
+    "SKILL.md",
+    "README.md",
+    "LICENSE",
+    "scripts/",
+    "assets/",
+    "references/",
+    "examples/"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "start": "node scripts/server.mjs",
+    "demo": "node scripts/cli.mjs serve --root examples --open",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "keywords": [
+    "agent-skill",
+    "ai-agent",
+    "architecture-review",
+    "decision-board",
+    "rfc",
+    "claude-code",
+    "cursor",
+    "codex",
+    "pawkit"
+  ]
+}
