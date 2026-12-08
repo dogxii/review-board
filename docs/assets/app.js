@@ -961,14 +961,10 @@ function renderInnerBlock(b) {
 
 function renderFactsStrip(items = []) {
 	return `<div class="rb-facts">${items
-		.map(
-			(m) => `
-      <span class="rb-fact tone-${escapeHtml(m.tone || "neutral")}">
-        ${m.label ? `<span class="rb-fact-label">${escapeHtml(m.label)}</span>` : ""}
-        <span class="rb-fact-val">${escapeHtml(m.value || "")}</span>
-        ${m.delta ? `<span class="rb-fact-delta">${escapeHtml(m.delta)}</span>` : ""}
-      </span>`,
-		)
+		.map((m) => {
+			const valPart = m.delta ? `${escapeHtml(m.value || "")}（${escapeHtml(m.delta)}）` : escapeHtml(m.value || "");
+			return `<span class="rb-fact tone-${escapeHtml(m.tone || "neutral")}">${m.label ? `<span class="rb-fact-label">${escapeHtml(m.label)}</span>` : ""}<b class="rb-fact-val">${valPart}</b></span>`;
+		})
 		.join("")}</div>`;
 }
 
@@ -999,8 +995,8 @@ function renderThreadInner(sectionId, anchorId, anchorLabel, { alwaysOpen = fals
 	}
 
 	const draft = state.drafts.get(key) || "";
-	const threadHead = hasMessages
-		? `<div class="rb-thread-head"><button type="button" class="rb-link-btn" data-action="${isResolved ? "reopen-thread" : "resolve-thread"}" data-key="${escapeHtml(key)}">${isResolved ? t("reopen") : t("resolve")}</button></div>`
+	const resolveAction = hasMessages
+		? `<button type="button" class="rb-thread-resolve rb-link-btn" data-action="${isResolved ? "reopen-thread" : "resolve-thread"}" data-key="${escapeHtml(key)}">${isResolved ? t("reopen") : t("resolve")}</button>`
 		: "";
 	const msgsHtml = hasMessages
 		? `<div class="rb-msgs">${thread.messages
@@ -1017,7 +1013,7 @@ function renderThreadInner(sectionId, anchorId, anchorLabel, { alwaysOpen = fals
 
 	const placeholder = alwaysOpen ? t("commentPropPlaceholder") : t("commentBlockPlaceholder");
 
-	return `<div class="rb-thread">${threadHead}${msgsHtml}<form class="rb-composer" data-composer-key="${escapeHtml(key)}" data-sec="${escapeHtml(sectionId)}" data-anchor="${escapeHtml(anchorId)}" data-label="${escapeHtml(anchorLabel)}"><textarea class="rb-textarea" rows="1" placeholder="${escapeHtml(placeholder)}" data-draft-key="${escapeHtml(key)}">${escapeHtml(draft)}</textarea><button type="submit" class="rb-send-btn${draft.trim() ? " is-ready" : ""}">${t("send")}</button></form></div>`;
+	return `<div class="rb-thread">${resolveAction}${msgsHtml}<form class="rb-composer" data-composer-key="${escapeHtml(key)}" data-sec="${escapeHtml(sectionId)}" data-anchor="${escapeHtml(anchorId)}" data-label="${escapeHtml(anchorLabel)}"><textarea class="rb-textarea" rows="1" placeholder="${escapeHtml(placeholder)}" data-draft-key="${escapeHtml(key)}">${escapeHtml(draft)}</textarea><button type="submit" class="rb-send-btn${draft.trim() ? " is-ready" : ""}">${t("send")}</button></form></div>`;
 }
 
 function renderThreadHost(sectionId, anchorId, anchorLabel, { alwaysOpen = false } = {}) {
@@ -1029,6 +1025,12 @@ function renderProposalCard(secId, block, pIdx) {
 	const selected = state.session?.votes?.votes?.[p.id]?.selected || [];
 	const focused = pIdx === state.focusedProposalIdx;
 
+	// Extract optional leading P1/P2 tag so it sits cleanly in indigo without duplicating
+	const rawTitle = p.title || p.id;
+	const tagMatch = rawTitle.match(/^(P\d+)\s*[.、:：\s]\s*(.+)$/i);
+	const propTag = tagMatch ? tagMatch[1].toUpperCase() : `P${pIdx + 1}`;
+	const cleanTitle = tagMatch ? tagMatch[2] : rawTitle;
+
 	const dlRows =
 		p.current || p.problem
 			? `<dl class="rb-prop-dl">
@@ -1037,32 +1039,20 @@ function renderProposalCard(secId, block, pIdx) {
         </dl>`
 			: "";
 
+	const sep = lang === "zh" ? "：" : " — ";
 	const optsHtml = p.options
 		.map((o) => {
 			const isSel = selected.includes(o.key);
 			const isRec = (p.recommended || []).includes(o.key);
-			return `
-        <button type="button" class="rb-opt${isSel ? " is-selected" : ""}" data-action="vote" data-prop="${escapeHtml(p.id)}" data-opt="${escapeHtml(o.key)}">
-          <span class="rb-opt-key">${escapeHtml(o.key)}</span>
-          <span class="rb-opt-main">
-            <span class="rb-opt-head">
-              <span class="rb-opt-title">${renderInline(o.title)}</span>
-              ${isRec ? `<span class="rb-rec">${t("recommended")}</span>` : ""}
-            </span>
-            ${o.summary ? `<span class="rb-opt-summary">${renderInline(o.summary)}</span>` : ""}
-            ${
-							o.pros || o.cons
-								? `<span class="rb-opt-tradeoffs">${o.pros ? `<span class="rb-opt-pro">${renderInline(o.pros)}</span>` : ""}${o.cons ? `<span class="rb-opt-con">${renderInline(o.cons)}</span>` : ""}</span>`
-								: ""
-						}
-          </span>
-          <span class="rb-opt-check" aria-hidden="true">${ICON_CHECK}</span>
-        </button>`;
+			const line = o.summary
+				? `<strong class="rb-opt-lead">${renderInline(o.title)}</strong>${sep}${renderInline(o.summary)}`
+				: renderInline(o.title);
+			return `<button type="button" class="rb-opt${isSel ? " is-selected" : ""}" data-action="vote" data-prop="${escapeHtml(p.id)}" data-opt="${escapeHtml(o.key)}"><span class="rb-opt-key">${escapeHtml(o.key)}</span><span class="rb-opt-text">${line}${isRec ? ` <span class="rb-rec">${t("recommended")}</span>` : ""}</span></button>`;
 		})
 		.join("");
 
 	return `<section class="rb-card rb-prop${focused ? " is-focused" : ""}" id="${escapeHtml(p.id)}" data-proposal-idx="${pIdx}">
-    <h3 class="rb-prop-title">${renderInline(p.title || p.id)}</h3>
+    <h3 class="rb-prop-title"><span class="rb-prop-tag">${escapeHtml(propTag)}</span>${renderInline(cleanTitle)}</h3>
     ${dlRows}
     <div class="rb-opts">${optsHtml}</div>
     ${renderThreadHost(secId, p.id, block.label, { alwaysOpen: true })}
@@ -1076,11 +1066,10 @@ function renderStepPills(session, activeSec) {
 			const active = !planned && s.id === activeSec?.id;
 			const done = !planned && (s.status === "reviewed" || s.status === "approved");
 			const revised = isSectionUnreadRevised(session.id, s, activeSec?.id);
-			const ratio = !planned && !done && s.proposalsCount > 0 ? `${s.decidedCount}/${s.proposalsCount}` : "";
 			return `<button type="button" class="rb-step${active ? " is-active" : ""}${done ? " is-done" : ""}${planned ? " is-planned" : ""}" ${planned ? "disabled" : ""} data-action="select-section" data-sec="${escapeHtml(s.id)}"${revised ? ` title="${escapeHtml(t("revisedTip"))}"` : ""}>
         <span>${idx + 1}. ${escapeHtml(s.title)}</span>
         ${revised ? `<span class="rb-step-dot" aria-label="${escapeHtml(t("revisedTip"))}"></span>` : ""}
-        ${done ? `<span class="rb-step-check">✓</span>` : ratio ? `<span class="rb-step-ratio">${ratio}</span>` : ""}
+        ${done ? `<span class="rb-step-check">✓</span>` : ""}
       </button>`;
 		})
 		.join("");

@@ -83,9 +83,9 @@ Optional trailing tones on any box: `!hot` (bottleneck), `!accent` (proposed cha
 
 ---
 
-## 4. Proposals (` ```proposal `) — Keep Tight!
+## 4. Proposals (` ```proposal `) — Single-Line Options!
 
-Prefer **1 short title + 1 clear sentence per option** (skip verbose `pros`/`cons` lines unless a complex trade-off truly requires them):
+Use single-line `- A: ...` options so the reviewer scans A/B/C in 5 seconds with zero two-tier visual weight. Never repeat the same fact across `current`, `problem`, and `options`:
 
 ````markdown
 ```proposal
@@ -96,15 +96,9 @@ current: 每 5 秒轮询 14 个接口（单客户端 180 次/分钟）。
 problem: 占移动端待机耗电 42%，双端编辑有 5 秒冲突窗口。
 recommended: B
 options:
-  - key: A
-    title: 纯 WebSocket
-    summary: 延迟最低（15ms），但约 3.4% 企业代理会拦截 Upgrade，且需有状态负载均衡。
-  - key: B
-    title: SSE 下行 + 批量 POST 上行
-    summary: 走标准 HTTP/2+，不挑代理、复用现有鉴权，原生支持 Last-Event-ID 断线续传。
-  - key: C
-    title: 自适应轮询退避（2s–30s）
-    summary: 1 天能上、零基建改动，但解决不了多端近实时同步。
+  - A: 纯 WebSocket，延迟最低（15ms），但约 3.4% 企业代理拦截 Upgrade，需维护会话粘滞。
+  - B: SSE 下行 + 批量 POST 上行，走标准 HTTP/2+、穿透代理，原生支持 Last-Event-ID 断线续传。
+  - C: 自适应轮询退避（2s–30s），1 天能上、零基建改动，但解决不了近实时同步。
 ```
 ````
 

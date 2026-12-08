@@ -21,13 +21,7 @@ current: Standard merge rollout goes 10% → 50% → 100%.
 problem: Auth sits in front of every route; align on automatic safety thresholds upfront.
 recommended: A, B
 options:
-  - key: A
-    title: Shadow-diff new vs legacy auth at 10% canary
-    summary: Log mismatches without blocking; advance to 50% after 24h at 0% diff (~2ms async cost).
-  - key: B
-    title: Auto-rollback flag if 401/403 spikes > 0.2%
-    summary: Hooks into gateway alert webhook to revert automatically even off-hours.
-  - key: C
-    title: Run 30m 2x-peak soak test before merge
-    summary: Validates Bloom filter memory ceiling upfront, but delays merge by ~half a day.
+  - A: Shadow-diff new vs legacy auth at 10% canary — advance to 50% only after 24h at 0% diff (~2ms async cost).
+  - B: Auto-rollback flag if 401/403 spikes > 0.2% via gateway alert webhook — safe even for off-hours deploys.
+  - C: Run 30m 2x-peak soak test before merge — validates Bloom filter memory ceiling upfront, delays merge by ~half a day.
 ```

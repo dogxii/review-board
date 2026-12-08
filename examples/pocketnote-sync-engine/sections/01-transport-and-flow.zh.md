@@ -69,18 +69,12 @@ id: p-transport
 title: P1. 增量下行用什么传输方式
 select: single
 current: 客户端无论是否在编辑，每 5 秒轮询 14 个 REST 接口。
-problem: 占移动端待机耗电 42%，双设备同时编辑有最高 5 秒冲突窗口。
+problem: 占移动端待机耗电 42%，双端同时编辑有最高 5 秒冲突窗口。
 recommended: B
 options:
-  - key: A
-    title: 纯 WebSocket + 二进制帧
-    summary: 延迟最低（约 15ms），但约 3.4% 企业代理会拦截 Upgrade，且负载均衡需维护会话粘滞。
-  - key: B
-    title: SSE 下行推送 + 批量 HTTP POST 上行
-    summary: 走标准 HTTP/2+，穿透代理且直接复用现有鉴权，原生支持 Last-Event-ID 断线续传。
-  - key: C
-    title: 自适应轮询退避（2 秒到 30 秒）
-    summary: 1 天能上、零基建改动，但解决不了多设备近实时同步。
+  - A: 纯 WebSocket + 二进制帧，延迟最低（约 15ms），但约 3.4% 企业代理拦截 Upgrade，需维护会话粘滞。
+  - B: SSE 下行推送 + 批量 HTTP POST 上行，走标准 HTTP/2+、穿透代理并复用鉴权，原生支持 Last-Event-ID 续传。
+  - C: 自适应轮询退避（2 秒到 30 秒），1 天能上、零基建改动，但解决不了多端近实时同步。
 ```
 
 ```proposal
@@ -91,13 +85,7 @@ current: HTTP 写入失败后仅在内存重试 3 次，App 被杀后台直接�
 problem: 地铁弱网丢稿占近期用户工单的 61%。
 recommended: A, B
 options:
-  - key: A
-    title: Outbox 持久化到 SQLite
-    summary: 重启或被系统强杀后完整恢复未同步变更，彻底消除静默丢稿。
-  - key: B
-    title: 客户端生成幂等键 `(client_id, seq)`
-    summary: 弱网重复提交在服务端自动去重（保留 7 天索引），不产生重复笔记。
-  - key: C
-    title: 大附件（> 5MB）后台断点续传
-    summary: 接入 TUS 分片上传，但多 ~4 天工期，可安全放到二期。
+  - A: Outbox 持久化到 SQLite，重启或被系统强杀后完整恢复未同步变更。
+  - B: 客户端生成幂等键 `(client_id, seq)`，弱网重复提交由服务端按 7 天索引自动去重。
+  - C: 大附件（> 5MB）接 TUS 断点续传，体验更好但多 ~4 天工期，可放二期。
 ```

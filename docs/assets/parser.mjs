@@ -191,11 +191,17 @@ export function parseProposalBlock(raw, fallbackIndex = 1) {
 			if (currentOpt) prop.options.push(currentOpt);
 			currentOpt = { key: "", title: "", summary: "", pros: "", cons: "" };
 			const rest = itemStart[1].trim();
+			const knownFields = new Set(["key", "title", "summary", "pros", "cons"]);
 			const kv = rest.match(/^([a-zA-Z_-]+)\s*:\s*(.*)$/);
-			if (kv) {
+			const shortOpt = rest.match(/^([A-Z0-9]{1,2})\s*[:：]\s*(.+)$/);
+			if (kv && knownFields.has(kv[1].toLowerCase())) {
 				const k = kv[1].toLowerCase();
 				currentOpt[k] = stripQuotes(kv[2].trim());
 				lastField = k;
+			} else if (shortOpt) {
+				currentOpt.key = shortOpt[1];
+				currentOpt.title = stripQuotes(shortOpt[2].trim());
+				lastField = "title";
 			} else {
 				currentOpt.title = stripQuotes(rest);
 				lastField = "title";

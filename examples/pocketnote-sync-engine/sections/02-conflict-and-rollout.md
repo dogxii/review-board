@@ -47,13 +47,7 @@ current: Whole-note last-write-wins (LWW) based on server receive time.
 problem: 74% of real conflicts touch different paragraphs, yet LWW overwrites the entire note.
 recommended: B
 options:
-  - key: A
-    title: Full Yjs / Automerge text CRDT
-    summary: Auto-merges same-sentence typing seamlessly, but bloats history 4.5x and rewrites editor state (~3 weeks).
-  - key: B
-    title: Block-level HLC merge + conflict copy fallback
-    summary: Solves 93% of real conflicts with zero editor rewrite and < 8% storage overhead; only 7% same-line edits show a side-by-side copy.
-  - key: C
-    title: Keep whole-note LWW with HTTP 409 prompt
-    summary: Smallest code diff, but interrupts mobile writers on flaky reconnects.
+  - A: Full Yjs / Automerge text CRDT — auto-merges same-sentence edits, but bloats history 4.5x and rewrites editor state (~3 weeks).
+  - B: Block-level HLC merge + conflict copy fallback — solves 93% of real conflicts with zero editor rewrite and < 8% storage overhead.
+  - C: Keep whole-note LWW with HTTP 409 prompt — smallest diff, but interrupts mobile writers on flaky reconnects.
 ```

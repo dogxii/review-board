@@ -64,13 +64,7 @@ current: Legacy code polls Redis every 60s and drops SSE abruptly on expiry.
 problem: With handshake-only verification, we need a clear rule once a 15m token expires mid-stream.
 recommended: B
 options:
-  - key: A
-    title: Hard disconnect at exact 15m expiry
-    summary: Strictest boundary with zero server state, but triggers reconnect jitter every 15 minutes.
-  - key: B
-    title: Send `auth:refresh` 60s early + 90s grace window
-    summary: Client swaps tokens silently with zero visible drop; server closes if unrefreshed (~40 LOC).
-  - key: C
-    title: Disconnect only on explicit revocation
-    summary: Simplest and steadiest connections, but role downgrades wait for manual revocation.
+  - A: Hard disconnect at exact 15m expiry — strictest boundary and zero server state, but triggers reconnect jitter every 15 minutes.
+  - B: Send `auth:refresh` 60s early + 90s grace window — client swaps tokens silently with zero visible drop (~40 LOC).
+  - C: Disconnect only on explicit revocation — simplest connections, but role downgrades wait for manual revocation.
 ```

@@ -23,10 +23,9 @@ Your writing quality matters more than any UI feature. Write like a principal en
    - Every numbered flow step = 1 short sentence with the real entry point / file / behavior.
    - Use a compact **3-column table** (`位置 | 内容 | 谁写` or `Where | What | Writer`) for state/storage instead of prose.
    - Explicitly list **what works well and should be kept as-is** so nothing good gets over-engineered.
-4. **Keep proposals razor-tight (5-second scan).**
-   - `current`: 1 concrete sentence.
-   - `problem`: 1 concrete sentence with measured impact.
-   - `options` (`A` / `B` / `C`): each option gets a crisp `title` + **1-sentence `summary` stating the core trade-off directly**. Do **not** bloat options with extra `pros`/`cons` paragraphs unless truly essential.
+4. **Keep proposals razor-tight (5–6 lines total, 5-second scan).**
+   - `current`: 1 concrete fact. `problem`: 1 concrete consequence with numbers. Do **not** repeat the same point across `current`, `problem`, and `options`.
+   - `options` (`A` / `B` / `C`): **single-line shorthand `- A: One clear sentence stating what to do and its trade-off.`** (no multi-line title + subtitle + pros/cons stack).
    - Always mark `recommended` and make every option genuinely distinct and buildable.
 5. **Chunk the pacing.** Outline all planned blocks in `board.json` up front (unwritten ones `"ready": false`), write **Block 1** deeply, stop and let the human review it. Never dump 8 blocks at once.
 6. **Direct replies + promote new questions into proposals.**

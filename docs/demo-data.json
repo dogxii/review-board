@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T10:52:20.225Z",
+  "generatedAt": "2026-12-08T11:31:35.168Z",
   "order": [
     "pocketnote-sync-engine",
     "pr-482-streaming-auth"
@@ -60,14 +60,14 @@
             "title": "传输层与数据流",
             "file": "sections/01-transport-and-flow.zh.md",
             "ready": true,
-            "updatedAt": "2026-12-08T10:51:14.252Z",
+            "updatedAt": "2026-12-08T11:30:44.444Z",
             "status": "reviewed",
             "revision": 2,
             "proposalsCount": 2,
             "decidedCount": 1,
             "openThreads": 1,
             "needsReply": 0,
-            "markdown": "# 传输层与数据流\n\n现在客户端靠每 5 秒轮询 14 个 REST 接口同步笔记。这块先把实测基线、目标调用路径和本地存储讲清，再拍板两个最核心的改动。\n\n```metrics\n- label: 轮询请求\n  value: 180 次/分\n  delta: \"单活跃客户端\"\n  tone: warning\n- label: 待机耗电\n  value: 42%\n  delta: \"iOS 18 实测\"\n  tone: danger\n- label: 同步延迟\n  value: 2.8s\n  delta: \"目标 < 150ms\"\n  tone: success\n- label: 本地写入\n  value: 4,200 次/秒\n  delta: \"SQLite WAL\"\n```\n\n## 结构图\n\n<!-- #sync-topology-diagram -->\n```layers\n[客户端 · 本地优先]\n- SQLite WAL 存储 (4,200/s) !good\n- 本地 Outbox 队列 (杀进程会丢) !hot\n\n--> 批量 POST 上行 / SSE 增量下行\n\n[同步网关]\n- POST /v2/sync/push !accent\n- GET /v2/sync/stream !accent\n\n--> Postgres LISTEN / NOTIFY 唤醒\n\n[状态权威层]\n- Postgres 操作日志 (仅追加) !good\n- 7 天幂等去重索引\n```\n\n## 一次同步怎么走\n\n<!-- #sync-flow -->\n1. 编辑器修改笔记后直接落本地 SQLite WAL（`local/db.ts`），界面零等待。\n2. 变更同时写入本地 `outbox` 表，每 300ms 合并成一批发给 `POST /v2/sync/push`。\n3. 网关按 `(client_id, seq)` 去重后写入 Postgres 操作日志，再发一条 `NOTIFY` 唤醒在线连接。\n4. 其他端通过 `GET /v2/sync/stream`（SSE）收到增量；断线重连带 `Last-Event-ID` 从操作日志补齐，不丢事件。\n\n## 存了什么\n\n| 位置 | 内容 | 谁写 |\n| :--- | :--- | :--- |\n| 本地 `notes.db`（WAL） | 笔记全文与块级版本 | `local/db.ts` |\n| 本地 `outbox` 表 | 待上行变更批次与幂等键 | `sync/outbox.ts` |\n| 服务端 `op_log` | 按笔记递增的权威操作日志 | `gateway/push.ts` |\n\n## 该保留的\n\n- 本地 SQLite WAL 存储层实测 4,200 次写入/秒无锁竞争，单元测试覆盖 98.6%，原样保留。\n- 笔记序列化格式 `note_v3` 已稳定运行两代版本，不动格式，只换网络同步适配层。\n\n## 问题和提议\n\n```proposal\nid: p-transport\ntitle: P1. 增量下行用什么传输方式\nselect: single\ncurrent: 客户端无论是否在编辑，每 5 秒轮询 14 个 REST 接口。\nproblem: 占移动端待机耗电 42%，双设备同时编辑有最高 5 秒冲突窗口。\nrecommended: B\noptions:\n  - key: A\n    title: 纯 WebSocket + 二进制帧\n    summary: 延迟最低（约 15ms），但约 3.4% 企业代理会拦截 Upgrade，且负载均衡需维护会话粘滞。\n  - key: B\n    title: SSE 下行推送 + 批量 HTTP POST 上行\n    summary: 走标准 HTTP/2+，穿透代理且直接复用现有鉴权，原生支持 Last-Event-ID 断线续传。\n  - key: C\n    title: 自适应轮询退避（2 秒到 30 秒）\n    summary: 1 天能上、零基建改动，但解决不了多设备近实时同步。\n```\n\n```proposal\nid: p-outbox-guarantees\ntitle: P2. v1 离线写入队列（Outbox）要做到哪几项\nselect: multi\ncurrent: HTTP 写入失败后仅在内存重试 3 次，App 被杀后台直接丢稿。\nproblem: 地铁弱网丢稿占近期用户工单的 61%。\nrecommended: A, B\noptions:\n  - key: A\n    title: Outbox 持久化到 SQLite\n    summary: 重启或被系统强杀后完整恢复未同步变更，彻底消除静默丢稿。\n  - key: B\n    title: 客户端生成幂等键 `(client_id, seq)`\n    summary: 弱网重复提交在服务端自动去重（保留 7 天索引），不产生重复笔记。\n  - key: C\n    title: 大附件（> 5MB）后台断点续传\n    summary: 接入 TUS 分片上传，但多 ~4 天工期，可安全放到二期。\n```\n",
+            "markdown": "# 传输层与数据流\n\n现在客户端靠每 5 秒轮询 14 个 REST 接口同步笔记。这块先把实测基线、目标调用路径和本地存储讲清，再拍板两个最核心的改动。\n\n```metrics\n- label: 轮询请求\n  value: 180 次/分\n  delta: \"单活跃客户端\"\n  tone: warning\n- label: 待机耗电\n  value: 42%\n  delta: \"iOS 18 实测\"\n  tone: danger\n- label: 同步延迟\n  value: 2.8s\n  delta: \"目标 < 150ms\"\n  tone: success\n- label: 本地写入\n  value: 4,200 次/秒\n  delta: \"SQLite WAL\"\n```\n\n## 结构图\n\n<!-- #sync-topology-diagram -->\n```layers\n[客户端 · 本地优先]\n- SQLite WAL 存储 (4,200/s) !good\n- 本地 Outbox 队列 (杀进程会丢) !hot\n\n--> 批量 POST 上行 / SSE 增量下行\n\n[同步网关]\n- POST /v2/sync/push !accent\n- GET /v2/sync/stream !accent\n\n--> Postgres LISTEN / NOTIFY 唤醒\n\n[状态权威层]\n- Postgres 操作日志 (仅追加) !good\n- 7 天幂等去重索引\n```\n\n## 一次同步怎么走\n\n<!-- #sync-flow -->\n1. 编辑器修改笔记后直接落本地 SQLite WAL（`local/db.ts`），界面零等待。\n2. 变更同时写入本地 `outbox` 表，每 300ms 合并成一批发给 `POST /v2/sync/push`。\n3. 网关按 `(client_id, seq)` 去重后写入 Postgres 操作日志，再发一条 `NOTIFY` 唤醒在线连接。\n4. 其他端通过 `GET /v2/sync/stream`（SSE）收到增量；断线重连带 `Last-Event-ID` 从操作日志补齐，不丢事件。\n\n## 存了什么\n\n| 位置 | 内容 | 谁写 |\n| :--- | :--- | :--- |\n| 本地 `notes.db`（WAL） | 笔记全文与块级版本 | `local/db.ts` |\n| 本地 `outbox` 表 | 待上行变更批次与幂等键 | `sync/outbox.ts` |\n| 服务端 `op_log` | 按笔记递增的权威操作日志 | `gateway/push.ts` |\n\n## 该保留的\n\n- 本地 SQLite WAL 存储层实测 4,200 次写入/秒无锁竞争，单元测试覆盖 98.6%，原样保留。\n- 笔记序列化格式 `note_v3` 已稳定运行两代版本，不动格式，只换网络同步适配层。\n\n## 问题和提议\n\n```proposal\nid: p-transport\ntitle: P1. 增量下行用什么传输方式\nselect: single\ncurrent: 客户端无论是否在编辑，每 5 秒轮询 14 个 REST 接口。\nproblem: 占移动端待机耗电 42%，双端同时编辑有最高 5 秒冲突窗口。\nrecommended: B\noptions:\n  - A: 纯 WebSocket + 二进制帧，延迟最低（约 15ms），但约 3.4% 企业代理拦截 Upgrade，需维护会话粘滞。\n  - B: SSE 下行推送 + 批量 HTTP POST 上行，走标准 HTTP/2+、穿透代理并复用鉴权，原生支持 Last-Event-ID 续传。\n  - C: 自适应轮询退避（2 秒到 30 秒），1 天能上、零基建改动，但解决不了多端近实时同步。\n```\n\n```proposal\nid: p-outbox-guarantees\ntitle: P2. v1 离线写入队列（Outbox）要做到哪几项\nselect: multi\ncurrent: HTTP 写入失败后仅在内存重试 3 次，App 被杀后台直接丢稿。\nproblem: 地铁弱网丢稿占近期用户工单的 61%。\nrecommended: A, B\noptions:\n  - A: Outbox 持久化到 SQLite，重启或被系统强杀后完整恢复未同步变更。\n  - B: 客户端生成幂等键 `(client_id, seq)`，弱网重复提交由服务端按 7 天索引自动去重。\n  - C: 大附件（> 5MB）接 TUS 断点续传，体验更好但多 ~4 天工期，可放二期。\n```\n",
             "parsed": {
               "title": "传输层与数据流",
               "headings": [
@@ -103,29 +103,29 @@
                   "title": "P1. 增量下行用什么传输方式",
                   "select": "single",
                   "current": "客户端无论是否在编辑，每 5 秒轮询 14 个 REST 接口。",
-                  "problem": "占移动端待机耗电 42%，双设备同时编辑有最高 5 秒冲突窗口。",
+                  "problem": "占移动端待机耗电 42%，双端同时编辑有最高 5 秒冲突窗口。",
                   "recommended": [
                     "B"
                   ],
                   "options": [
                     {
                       "key": "A",
-                      "title": "纯 WebSocket + 二进制帧",
-                      "summary": "延迟最低（约 15ms），但约 3.4% 企业代理会拦截 Upgrade，且负载均衡需维护会话粘滞。",
+                      "title": "纯 WebSocket + 二进制帧，延迟最低（约 15ms），但约 3.4% 企业代理拦截 Upgrade，需维护会话粘滞。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "B",
-                      "title": "SSE 下行推送 + 批量 HTTP POST 上行",
-                      "summary": "走标准 HTTP/2+，穿透代理且直接复用现有鉴权，原生支持 Last-Event-ID 断线续传。",
+                      "title": "SSE 下行推送 + 批量 HTTP POST 上行，走标准 HTTP/2+、穿透代理并复用鉴权，原生支持 Last-Event-ID 续传。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "C",
-                      "title": "自适应轮询退避（2 秒到 30 秒）",
-                      "summary": "1 天能上、零基建改动，但解决不了多设备近实时同步。",
+                      "title": "自适应轮询退避（2 秒到 30 秒），1 天能上、零基建改动，但解决不了多端近实时同步。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     }
@@ -144,22 +144,22 @@
                   "options": [
                     {
                       "key": "A",
-                      "title": "Outbox 持久化到 SQLite",
-                      "summary": "重启或被系统强杀后完整恢复未同步变更，彻底消除静默丢稿。",
+                      "title": "Outbox 持久化到 SQLite，重启或被系统强杀后完整恢复未同步变更。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "B",
-                      "title": "客户端生成幂等键 `(client_id, seq)`",
-                      "summary": "弱网重复提交在服务端自动去重（保留 7 天索引），不产生重复笔记。",
+                      "title": "客户端生成幂等键 `(client_id, seq)`，弱网重复提交由服务端按 7 天索引自动去重。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "C",
-                      "title": "大附件（> 5MB）后台断点续传",
-                      "summary": "接入 TUS 分片上传，但多 ~4 天工期，可安全放到二期。",
+                      "title": "大附件（> 5MB）接 TUS 断点续传，体验更好但多 ~4 天工期，可放二期。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     }
@@ -366,29 +366,29 @@
                     "title": "P1. 增量下行用什么传输方式",
                     "select": "single",
                     "current": "客户端无论是否在编辑，每 5 秒轮询 14 个 REST 接口。",
-                    "problem": "占移动端待机耗电 42%，双设备同时编辑有最高 5 秒冲突窗口。",
+                    "problem": "占移动端待机耗电 42%，双端同时编辑有最高 5 秒冲突窗口。",
                     "recommended": [
                       "B"
                     ],
                     "options": [
                       {
                         "key": "A",
-                        "title": "纯 WebSocket + 二进制帧",
-                        "summary": "延迟最低（约 15ms），但约 3.4% 企业代理会拦截 Upgrade，且负载均衡需维护会话粘滞。",
+                        "title": "纯 WebSocket + 二进制帧，延迟最低（约 15ms），但约 3.4% 企业代理拦截 Upgrade，需维护会话粘滞。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "B",
-                        "title": "SSE 下行推送 + 批量 HTTP POST 上行",
-                        "summary": "走标准 HTTP/2+，穿透代理且直接复用现有鉴权，原生支持 Last-Event-ID 断线续传。",
+                        "title": "SSE 下行推送 + 批量 HTTP POST 上行，走标准 HTTP/2+、穿透代理并复用鉴权，原生支持 Last-Event-ID 续传。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "C",
-                        "title": "自适应轮询退避（2 秒到 30 秒）",
-                        "summary": "1 天能上、零基建改动，但解决不了多设备近实时同步。",
+                        "title": "自适应轮询退避（2 秒到 30 秒），1 天能上、零基建改动，但解决不了多端近实时同步。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       }
@@ -412,22 +412,22 @@
                     "options": [
                       {
                         "key": "A",
-                        "title": "Outbox 持久化到 SQLite",
-                        "summary": "重启或被系统强杀后完整恢复未同步变更，彻底消除静默丢稿。",
+                        "title": "Outbox 持久化到 SQLite，重启或被系统强杀后完整恢复未同步变更。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "B",
-                        "title": "客户端生成幂等键 `(client_id, seq)`",
-                        "summary": "弱网重复提交在服务端自动去重（保留 7 天索引），不产生重复笔记。",
+                        "title": "客户端生成幂等键 `(client_id, seq)`，弱网重复提交由服务端按 7 天索引自动去重。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "C",
-                        "title": "大附件（> 5MB）后台断点续传",
-                        "summary": "接入 TUS 分片上传，但多 ~4 天工期，可安全放到二期。",
+                        "title": "大附件（> 5MB）接 TUS 断点续传，体验更好但多 ~4 天工期，可放二期。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       }
@@ -442,14 +442,14 @@
             "title": "冲突解决与灰度上线",
             "file": "sections/02-conflict-and-rollout.zh.md",
             "ready": true,
-            "updatedAt": "2026-12-08T10:51:14.303Z",
+            "updatedAt": "2026-12-08T11:31:05.153Z",
             "status": "reviewed",
             "revision": 1,
             "proposalsCount": 1,
             "decidedCount": 0,
             "openThreads": 0,
             "needsReply": 0,
-            "markdown": "# 冲突解决与灰度上线\n\n传输层定下来后，这块解决两个上线前必须敲定的问题：并发编辑怎么合并，以及如何兼容老版本 `v2.x` 客户端。\n\n## 兼容写入路径\n\n<!-- #rollout-layers -->\n```layers\n[客户端]\n- Web / 桌面端 (v3 增量) !accent\n- iOS / Android 老版本 (v2 轮询 · 占 28%) !hot\n\n--> 统一写入边界\n\n[网关兼容层]\n- POST /v2/sync/push (块级 HLC) !accent\n- 老接口 /v1/notes 适配器 (保留约 6 周)\n\n--> 按笔记串行写入操作日志\n\n[存储与合并]\n- Postgres 操作日志 !good\n- 块级 HLC 合并 (覆盖 93% 冲突)\n- 冲突副本兜底 (7% 同句碰撞)\n```\n\n## 现网冲突分布\n\n<!-- #conflict-table -->\n| 冲突类型 | 现网占比 | 当前结果 | 影响 |\n| :--- | :--- | :--- | :--- |\n| 同篇笔记改不同段落 | 74% | 整篇最后写入覆盖（LWW） | 另一段静默丢失 |\n| 改标题或标签 | 19% | 整篇覆盖 | 偶发回退 |\n| 同时改同一句话 | 7% | 整篇覆盖 | 用户最反感 |\n\n## 灰度约束\n\n- 埋点显示 28% 的 iOS 用户需 4–6 周才升级。服务端保持 `/v1/notes` 读写兼容操作日志，老流量降到 2% 以下再下线。\n\n## 问题和提议\n\n```proposal\nid: p-conflict-strategy\ntitle: P3. 并发编辑怎么合并\nselect: single\ncurrent: 按服务端接收时间做整篇笔记级 LWW（后到覆盖先到）。\nproblem: 74% 真实冲突改的是不同段落，却被整篇互相覆盖。\nrecommended: B\noptions:\n  - key: A\n    title: 完整接入 Yjs / Automerge 字符级 CRDT\n    summary: 同句并发也能无感合并，但历史存储膨胀 4.5 倍、需重写编辑器状态（约 3 周）。\n  - key: B\n    title: 段落块级 HLC 合并 + 同块碰撞保留副本\n    summary: 不改编辑器即可解决 93% 真实冲突，存储增幅 < 8%；仅 7% 同句碰撞弹并排副本。\n  - key: C\n    title: 保留整篇 LWW + HTTP 409 手动二选一弹窗\n    summary: 改动最小，但移动端弱网重连时频繁弹窗打断写作。\n```\n",
+            "markdown": "# 冲突解决与灰度上线\n\n传输层定下来后，这块解决两个上线前必须敲定的问题：并发编辑怎么合并，以及如何兼容老版本 `v2.x` 客户端。\n\n## 兼容写入路径\n\n<!-- #rollout-layers -->\n```layers\n[客户端]\n- Web / 桌面端 (v3 增量) !accent\n- iOS / Android 老版本 (v2 轮询 · 占 28%) !hot\n\n--> 统一写入边界\n\n[网关兼容层]\n- POST /v2/sync/push (块级 HLC) !accent\n- 老接口 /v1/notes 适配器 (保留约 6 周)\n\n--> 按笔记串行写入操作日志\n\n[存储与合并]\n- Postgres 操作日志 !good\n- 块级 HLC 合并 (覆盖 93% 冲突)\n- 冲突副本兜底 (7% 同句碰撞)\n```\n\n## 现网冲突分布\n\n<!-- #conflict-table -->\n| 冲突类型 | 现网占比 | 当前结果 | 影响 |\n| :--- | :--- | :--- | :--- |\n| 同篇笔记改不同段落 | 74% | 整篇最后写入覆盖（LWW） | 另一段静默丢失 |\n| 改标题或标签 | 19% | 整篇覆盖 | 偶发回退 |\n| 同时改同一句话 | 7% | 整篇覆盖 | 用户最反感 |\n\n## 灰度约束\n\n- 埋点显示 28% 的 iOS 用户需 4–6 周才升级。服务端保持 `/v1/notes` 读写兼容操作日志，老流量降到 2% 以下再下线。\n\n## 问题和提议\n\n```proposal\nid: p-conflict-strategy\ntitle: P3. 并发编辑怎么合并\nselect: single\ncurrent: 按服务端接收时间做整篇笔记级 LWW（后到覆盖先到）。\nproblem: 74% 真实冲突改的是不同段落，却被整篇互相覆盖。\nrecommended: B\noptions:\n  - A: 完整接入 Yjs / Automerge 字符级 CRDT，同句并发也能无感合并，但历史存储膨胀 4.5 倍、需重写编辑器状态（约 3 周）。\n  - B: 段落块级 HLC 合并 + 同块碰撞保留副本，不改编辑器即可解决 93% 真实冲突、存储增幅 < 8%，仅 7% 同句碰撞弹并排副本。\n  - C: 保留整篇 LWW + HTTP 409 手动二选一弹窗，改动最小，但移动端弱网重连时频繁弹窗打断写作。\n```\n",
             "parsed": {
               "title": "冲突解决与灰度上线",
               "headings": [
@@ -487,22 +487,22 @@
                   "options": [
                     {
                       "key": "A",
-                      "title": "完整接入 Yjs / Automerge 字符级 CRDT",
-                      "summary": "同句并发也能无感合并，但历史存储膨胀 4.5 倍、需重写编辑器状态（约 3 周）。",
+                      "title": "完整接入 Yjs / Automerge 字符级 CRDT，同句并发也能无感合并，但历史存储膨胀 4.5 倍、需重写编辑器状态（约 3 周）。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "B",
-                      "title": "段落块级 HLC 合并 + 同块碰撞保留副本",
-                      "summary": "不改编辑器即可解决 93% 真实冲突，存储增幅 < 8%；仅 7% 同句碰撞弹并排副本。",
+                      "title": "段落块级 HLC 合并 + 同块碰撞保留副本，不改编辑器即可解决 93% 真实冲突、存储增幅 < 8%，仅 7% 同句碰撞弹并排副本。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "C",
-                      "title": "保留整篇 LWW + HTTP 409 手动二选一弹窗",
-                      "summary": "改动最小，但移动端弱网重连时频繁弹窗打断写作。",
+                      "title": "保留整篇 LWW + HTTP 409 手动二选一弹窗，改动最小，但移动端弱网重连时频繁弹窗打断写作。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     }
@@ -675,22 +675,22 @@
                     "options": [
                       {
                         "key": "A",
-                        "title": "完整接入 Yjs / Automerge 字符级 CRDT",
-                        "summary": "同句并发也能无感合并，但历史存储膨胀 4.5 倍、需重写编辑器状态（约 3 周）。",
+                        "title": "完整接入 Yjs / Automerge 字符级 CRDT，同句并发也能无感合并，但历史存储膨胀 4.5 倍、需重写编辑器状态（约 3 周）。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "B",
-                        "title": "段落块级 HLC 合并 + 同块碰撞保留副本",
-                        "summary": "不改编辑器即可解决 93% 真实冲突，存储增幅 < 8%；仅 7% 同句碰撞弹并排副本。",
+                        "title": "段落块级 HLC 合并 + 同块碰撞保留副本，不改编辑器即可解决 93% 真实冲突、存储增幅 < 8%，仅 7% 同句碰撞弹并排副本。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "C",
-                        "title": "保留整篇 LWW + HTTP 409 手动二选一弹窗",
-                        "summary": "改动最小，但移动端弱网重连时频繁弹窗打断写作。",
+                        "title": "保留整篇 LWW + HTTP 409 手动二选一弹窗，改动最小，但移动端弱网重连时频繁弹窗打断写作。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       }
@@ -855,14 +855,14 @@
             "title": "Transport & Data Flow",
             "file": "sections/01-transport-and-flow.md",
             "ready": true,
-            "updatedAt": "2026-12-08T10:51:14.279Z",
+            "updatedAt": "2026-12-08T11:30:44.471Z",
             "status": "reviewed",
             "revision": 2,
             "proposalsCount": 2,
             "decidedCount": 1,
             "openThreads": 1,
             "needsReply": 0,
-            "markdown": "# Transport & Data Flow\n\nClients currently sync by polling 14 REST endpoints every 5 seconds. This block establishes baseline numbers, the target call path, what is stored where, and two decisions to lock down first.\n\n```metrics\n- label: Polling Requests\n  value: 180 / min\n  delta: \"per active client\"\n  tone: warning\n- label: Idle Battery\n  value: 42%\n  delta: \"iOS 18 measured\"\n  tone: danger\n- label: Sync Delay\n  value: 2.8s\n  delta: \"target < 150ms\"\n  tone: success\n- label: Local Writes\n  value: 4,200 / s\n  delta: \"SQLite WAL\"\n```\n\n## Structure\n\n<!-- #sync-topology-diagram -->\n```layers\n[Client · Local-First]\n- SQLite WAL Store (4,200/s) !good\n- Outbox Queue (lost on kill) !hot\n\n--> batched POST upstream / SSE delta downstream\n\n[Sync Gateway]\n- POST /v2/sync/push !accent\n- GET /v2/sync/stream !accent\n\n--> Postgres LISTEN / NOTIFY wake-up\n\n[State Authority]\n- Postgres Op-Log (append-only) !good\n- 7d Idempotency Index\n```\n\n## How a Sync Flows\n\n<!-- #sync-flow -->\n1. Edits commit straight to local SQLite WAL (`local/db.ts`) with zero UI wait.\n2. Each edit appends to the local `outbox` table and batches every 300ms to `POST /v2/sync/push`.\n3. Gateway deduplicates by `(client_id, seq)`, writes to Postgres `op_log`, and fires `NOTIFY` to wake active streams.\n4. Other devices receive deltas over `GET /v2/sync/stream` (SSE); reconnects pass `Last-Event-ID` to replay missed rows directly from `op_log`.\n\n## What Is Stored\n\n| Where | What | Writer |\n| :--- | :--- | :--- |\n| Local `notes.db` (WAL) | Note content & per-block versions | `local/db.ts` |\n| Local `outbox` table | Pending mutation batches & idempotency keys | `sync/outbox.ts` |\n| Server `op_log` | Authoritative append-only per-note log | `gateway/push.ts` |\n\n## Keep As-Is\n\n- Local SQLite WAL handles 4,200 writes/sec with zero lock contention and 98.6% test coverage — keep untouched.\n- Note wire format `note_v3` has been stable for two releases — swap only the network sync adapter.\n\n## Problems & Proposals\n\n```proposal\nid: p-transport\ntitle: P1. Transport protocol for downstream deltas\nselect: single\ncurrent: Clients poll 14 REST endpoints every 5 seconds regardless of activity.\nproblem: Burns 42% of idle mobile battery and leaves a 5s conflict window across devices.\nrecommended: B\noptions:\n  - key: A\n    title: Pure WebSocket with binary frames\n    summary: Lowest latency (~15ms), but ~3.4% enterprise proxies drop Upgrade and LBs need sticky sessions.\n  - key: B\n    title: SSE downstream + batched HTTP POST upstream\n    summary: Runs over standard HTTP/2+, survives proxies, reuses auth middleware, and reconnects via Last-Event-ID.\n  - key: C\n    title: Adaptive polling backoff (2s to 30s)\n    summary: Ships in 1 day with zero infra changes, but still misses near-realtime multi-device sync.\n```\n\n```proposal\nid: p-outbox-guarantees\ntitle: P2. Outbox queue guarantees for v1\nselect: multi\ncurrent: Failed writes retry 3 times in memory and vanish if the OS kills the app.\nproblem: Offline subway edits account for 61% of recent support tickets.\nrecommended: A, B\noptions:\n  - key: A\n    title: Persist outbox in SQLite\n    summary: Survives restarts, crashes, and OS kills — eliminates silent edit loss.\n  - key: B\n    title: Client idempotency keys `(client_id, seq)`\n    summary: Deduplicates retried batches safely on flaky cellular links (7-day server index).\n  - key: C\n    title: Resumable uploads for > 5MB attachments\n    summary: Adds TUS chunked uploads, but adds ~4 days scope and fits cleanly in Phase 2.\n```\n",
+            "markdown": "# Transport & Data Flow\n\nClients currently sync by polling 14 REST endpoints every 5 seconds. This block establishes baseline numbers, the target call path, what is stored where, and two decisions to lock down first.\n\n```metrics\n- label: Polling Requests\n  value: 180 / min\n  delta: \"per active client\"\n  tone: warning\n- label: Idle Battery\n  value: 42%\n  delta: \"iOS 18 measured\"\n  tone: danger\n- label: Sync Delay\n  value: 2.8s\n  delta: \"target < 150ms\"\n  tone: success\n- label: Local Writes\n  value: 4,200 / s\n  delta: \"SQLite WAL\"\n```\n\n## Structure\n\n<!-- #sync-topology-diagram -->\n```layers\n[Client · Local-First]\n- SQLite WAL Store (4,200/s) !good\n- Outbox Queue (lost on kill) !hot\n\n--> batched POST upstream / SSE delta downstream\n\n[Sync Gateway]\n- POST /v2/sync/push !accent\n- GET /v2/sync/stream !accent\n\n--> Postgres LISTEN / NOTIFY wake-up\n\n[State Authority]\n- Postgres Op-Log (append-only) !good\n- 7d Idempotency Index\n```\n\n## How a Sync Flows\n\n<!-- #sync-flow -->\n1. Edits commit straight to local SQLite WAL (`local/db.ts`) with zero UI wait.\n2. Each edit appends to the local `outbox` table and batches every 300ms to `POST /v2/sync/push`.\n3. Gateway deduplicates by `(client_id, seq)`, writes to Postgres `op_log`, and fires `NOTIFY` to wake active streams.\n4. Other devices receive deltas over `GET /v2/sync/stream` (SSE); reconnects pass `Last-Event-ID` to replay missed rows directly from `op_log`.\n\n## What Is Stored\n\n| Where | What | Writer |\n| :--- | :--- | :--- |\n| Local `notes.db` (WAL) | Note content & per-block versions | `local/db.ts` |\n| Local `outbox` table | Pending mutation batches & idempotency keys | `sync/outbox.ts` |\n| Server `op_log` | Authoritative append-only per-note log | `gateway/push.ts` |\n\n## Keep As-Is\n\n- Local SQLite WAL handles 4,200 writes/sec with zero lock contention and 98.6% test coverage — keep untouched.\n- Note wire format `note_v3` has been stable for two releases — swap only the network sync adapter.\n\n## Problems & Proposals\n\n```proposal\nid: p-transport\ntitle: P1. Transport protocol for downstream deltas\nselect: single\ncurrent: Clients poll 14 REST endpoints every 5 seconds regardless of activity.\nproblem: Burns 42% of idle mobile battery and leaves a 5s conflict window across devices.\nrecommended: B\noptions:\n  - A: Pure WebSocket with binary frames — lowest latency (~15ms), but ~3.4% enterprise proxies drop Upgrade and LBs need sticky sessions.\n  - B: SSE downstream + batched HTTP POST upstream — standard HTTP/2+, survives proxies, reuses auth, reconnects via Last-Event-ID.\n  - C: Adaptive polling backoff (2s to 30s) — ships in 1 day with zero infra changes, but still misses near-realtime sync.\n```\n\n```proposal\nid: p-outbox-guarantees\ntitle: P2. Outbox queue guarantees for v1\nselect: multi\ncurrent: Failed writes retry 3 times in memory and vanish if the OS kills the app.\nproblem: Offline subway edits account for 61% of recent support tickets.\nrecommended: A, B\noptions:\n  - A: Persist outbox in SQLite so pending edits survive restarts, crashes, and OS background kills.\n  - B: Client idempotency keys `(client_id, seq)` to deduplicate retried batches safely over a 7-day server index.\n  - C: Resumable TUS uploads for > 5MB attachments — better for heavy media, but adds ~4 days scope (fits Phase 2).\n```\n",
             "parsed": {
               "title": "Transport & Data Flow",
               "headings": [
@@ -905,22 +905,22 @@
                   "options": [
                     {
                       "key": "A",
-                      "title": "Pure WebSocket with binary frames",
-                      "summary": "Lowest latency (~15ms), but ~3.4% enterprise proxies drop Upgrade and LBs need sticky sessions.",
+                      "title": "Pure WebSocket with binary frames — lowest latency (~15ms), but ~3.4% enterprise proxies drop Upgrade and LBs need sticky sessions.",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "B",
-                      "title": "SSE downstream + batched HTTP POST upstream",
-                      "summary": "Runs over standard HTTP/2+, survives proxies, reuses auth middleware, and reconnects via Last-Event-ID.",
+                      "title": "SSE downstream + batched HTTP POST upstream — standard HTTP/2+, survives proxies, reuses auth, reconnects via Last-Event-ID.",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "C",
-                      "title": "Adaptive polling backoff (2s to 30s)",
-                      "summary": "Ships in 1 day with zero infra changes, but still misses near-realtime multi-device sync.",
+                      "title": "Adaptive polling backoff (2s to 30s) — ships in 1 day with zero infra changes, but still misses near-realtime sync.",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     }
@@ -939,22 +939,22 @@
                   "options": [
                     {
                       "key": "A",
-                      "title": "Persist outbox in SQLite",
-                      "summary": "Survives restarts, crashes, and OS kills — eliminates silent edit loss.",
+                      "title": "Persist outbox in SQLite so pending edits survive restarts, crashes, and OS background kills.",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "B",
-                      "title": "Client idempotency keys `(client_id, seq)`",
-                      "summary": "Deduplicates retried batches safely on flaky cellular links (7-day server index).",
+                      "title": "Client idempotency keys `(client_id, seq)` to deduplicate retried batches safely over a 7-day server index.",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "C",
-                      "title": "Resumable uploads for > 5MB attachments",
-                      "summary": "Adds TUS chunked uploads, but adds ~4 days scope and fits cleanly in Phase 2.",
+                      "title": "Resumable TUS uploads for > 5MB attachments — better for heavy media, but adds ~4 days scope (fits Phase 2).",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     }
@@ -1168,22 +1168,22 @@
                     "options": [
                       {
                         "key": "A",
-                        "title": "Pure WebSocket with binary frames",
-                        "summary": "Lowest latency (~15ms), but ~3.4% enterprise proxies drop Upgrade and LBs need sticky sessions.",
+                        "title": "Pure WebSocket with binary frames — lowest latency (~15ms), but ~3.4% enterprise proxies drop Upgrade and LBs need sticky sessions.",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "B",
-                        "title": "SSE downstream + batched HTTP POST upstream",
-                        "summary": "Runs over standard HTTP/2+, survives proxies, reuses auth middleware, and reconnects via Last-Event-ID.",
+                        "title": "SSE downstream + batched HTTP POST upstream — standard HTTP/2+, survives proxies, reuses auth, reconnects via Last-Event-ID.",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "C",
-                        "title": "Adaptive polling backoff (2s to 30s)",
-                        "summary": "Ships in 1 day with zero infra changes, but still misses near-realtime multi-device sync.",
+                        "title": "Adaptive polling backoff (2s to 30s) — ships in 1 day with zero infra changes, but still misses near-realtime sync.",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       }
@@ -1207,22 +1207,22 @@
                     "options": [
                       {
                         "key": "A",
-                        "title": "Persist outbox in SQLite",
-                        "summary": "Survives restarts, crashes, and OS kills — eliminates silent edit loss.",
+                        "title": "Persist outbox in SQLite so pending edits survive restarts, crashes, and OS background kills.",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "B",
-                        "title": "Client idempotency keys `(client_id, seq)`",
-                        "summary": "Deduplicates retried batches safely on flaky cellular links (7-day server index).",
+                        "title": "Client idempotency keys `(client_id, seq)` to deduplicate retried batches safely over a 7-day server index.",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "C",
-                        "title": "Resumable uploads for > 5MB attachments",
-                        "summary": "Adds TUS chunked uploads, but adds ~4 days scope and fits cleanly in Phase 2.",
+                        "title": "Resumable TUS uploads for > 5MB attachments — better for heavy media, but adds ~4 days scope (fits Phase 2).",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       }
@@ -1237,14 +1237,14 @@
             "title": "Conflict Resolution & Rollout",
             "file": "sections/02-conflict-and-rollout.md",
             "ready": true,
-            "updatedAt": "2026-12-08T10:51:14.332Z",
+            "updatedAt": "2026-12-08T11:31:05.183Z",
             "status": "reviewed",
             "revision": 1,
             "proposalsCount": 1,
             "decidedCount": 0,
             "openThreads": 0,
             "needsReply": 0,
-            "markdown": "# Conflict Resolution & Rollout\n\nWith transport settled, this block locks down two launch-critical choices: how concurrent edits merge, and how legacy `v2.x` mobile clients stay compatible.\n\n## Compatibility Pipeline\n\n<!-- #rollout-layers -->\n```layers\n[Clients]\n- Web & Desktop (v3 delta) !accent\n- Mobile v2 Legacy (polling · 28% share) !hot\n\n--> unified write boundary\n\n[API Compatibility Layer]\n- POST /v2/sync/push (block HLC) !accent\n- Legacy /v1/notes adapter (keep ~6w)\n\n--> serialized per-note op-log\n\n[Storage & Merge]\n- Postgres Op-Log !good\n- Block HLC Merger (93% auto-merge)\n- Conflict Copy Fallback (7% same-line)\n```\n\n## Measured Conflict Profile\n\n<!-- #conflict-table -->\n| Conflict Type | Prod Share | Current Outcome | Impact |\n| :--- | :--- | :--- | :--- |\n| Same note, different paragraphs | 74% | Whole-note LWW | Silent paragraph loss |\n| Title or tag metadata | 19% | Whole-note LWW | Occasional revert |\n| Same sentence edited concurrently | 7% | Whole-note LWW | High user frustration |\n\n## Rollout Constraint\n\n- 28% of iOS users take 4–6 weeks to update. Keep `/v1/notes` backed by the same `op_log` until legacy traffic drops below 2%.\n\n## Problems & Proposals\n\n```proposal\nid: p-conflict-strategy\ntitle: P3. Merge strategy for concurrent edits\nselect: single\ncurrent: Whole-note last-write-wins (LWW) based on server receive time.\nproblem: 74% of real conflicts touch different paragraphs, yet LWW overwrites the entire note.\nrecommended: B\noptions:\n  - key: A\n    title: Full Yjs / Automerge text CRDT\n    summary: Auto-merges same-sentence typing seamlessly, but bloats history 4.5x and rewrites editor state (~3 weeks).\n  - key: B\n    title: Block-level HLC merge + conflict copy fallback\n    summary: Solves 93% of real conflicts with zero editor rewrite and < 8% storage overhead; only 7% same-line edits show a side-by-side copy.\n  - key: C\n    title: Keep whole-note LWW with HTTP 409 prompt\n    summary: Smallest code diff, but interrupts mobile writers on flaky reconnects.\n```\n",
+            "markdown": "# Conflict Resolution & Rollout\n\nWith transport settled, this block locks down two launch-critical choices: how concurrent edits merge, and how legacy `v2.x` mobile clients stay compatible.\n\n## Compatibility Pipeline\n\n<!-- #rollout-layers -->\n```layers\n[Clients]\n- Web & Desktop (v3 delta) !accent\n- Mobile v2 Legacy (polling · 28% share) !hot\n\n--> unified write boundary\n\n[API Compatibility Layer]\n- POST /v2/sync/push (block HLC) !accent\n- Legacy /v1/notes adapter (keep ~6w)\n\n--> serialized per-note op-log\n\n[Storage & Merge]\n- Postgres Op-Log !good\n- Block HLC Merger (93% auto-merge)\n- Conflict Copy Fallback (7% same-line)\n```\n\n## Measured Conflict Profile\n\n<!-- #conflict-table -->\n| Conflict Type | Prod Share | Current Outcome | Impact |\n| :--- | :--- | :--- | :--- |\n| Same note, different paragraphs | 74% | Whole-note LWW | Silent paragraph loss |\n| Title or tag metadata | 19% | Whole-note LWW | Occasional revert |\n| Same sentence edited concurrently | 7% | Whole-note LWW | High user frustration |\n\n## Rollout Constraint\n\n- 28% of iOS users take 4–6 weeks to update. Keep `/v1/notes` backed by the same `op_log` until legacy traffic drops below 2%.\n\n## Problems & Proposals\n\n```proposal\nid: p-conflict-strategy\ntitle: P3. Merge strategy for concurrent edits\nselect: single\ncurrent: Whole-note last-write-wins (LWW) based on server receive time.\nproblem: 74% of real conflicts touch different paragraphs, yet LWW overwrites the entire note.\nrecommended: B\noptions:\n  - A: Full Yjs / Automerge text CRDT — auto-merges same-sentence edits, but bloats history 4.5x and rewrites editor state (~3 weeks).\n  - B: Block-level HLC merge + conflict copy fallback — solves 93% of real conflicts with zero editor rewrite and < 8% storage overhead.\n  - C: Keep whole-note LWW with HTTP 409 prompt — smallest diff, but interrupts mobile writers on flaky reconnects.\n```\n",
             "parsed": {
               "title": "Conflict Resolution & Rollout",
               "headings": [
@@ -1282,22 +1282,22 @@
                   "options": [
                     {
                       "key": "A",
-                      "title": "Full Yjs / Automerge text CRDT",
-                      "summary": "Auto-merges same-sentence typing seamlessly, but bloats history 4.5x and rewrites editor state (~3 weeks).",
+                      "title": "Full Yjs / Automerge text CRDT — auto-merges same-sentence edits, but bloats history 4.5x and rewrites editor state (~3 weeks).",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "B",
-                      "title": "Block-level HLC merge + conflict copy fallback",
-                      "summary": "Solves 93% of real conflicts with zero editor rewrite and < 8% storage overhead; only 7% same-line edits show a side-by-side copy.",
+                      "title": "Block-level HLC merge + conflict copy fallback — solves 93% of real conflicts with zero editor rewrite and < 8% storage overhead.",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "C",
-                      "title": "Keep whole-note LWW with HTTP 409 prompt",
-                      "summary": "Smallest code diff, but interrupts mobile writers on flaky reconnects.",
+                      "title": "Keep whole-note LWW with HTTP 409 prompt — smallest diff, but interrupts mobile writers on flaky reconnects.",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     }
@@ -1470,22 +1470,22 @@
                     "options": [
                       {
                         "key": "A",
-                        "title": "Full Yjs / Automerge text CRDT",
-                        "summary": "Auto-merges same-sentence typing seamlessly, but bloats history 4.5x and rewrites editor state (~3 weeks).",
+                        "title": "Full Yjs / Automerge text CRDT — auto-merges same-sentence edits, but bloats history 4.5x and rewrites editor state (~3 weeks).",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "B",
-                        "title": "Block-level HLC merge + conflict copy fallback",
-                        "summary": "Solves 93% of real conflicts with zero editor rewrite and < 8% storage overhead; only 7% same-line edits show a side-by-side copy.",
+                        "title": "Block-level HLC merge + conflict copy fallback — solves 93% of real conflicts with zero editor rewrite and < 8% storage overhead.",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "C",
-                        "title": "Keep whole-note LWW with HTTP 409 prompt",
-                        "summary": "Smallest code diff, but interrupts mobile writers on flaky reconnects.",
+                        "title": "Keep whole-note LWW with HTTP 409 prompt — smallest diff, but interrupts mobile writers on flaky reconnects.",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       }
@@ -1644,14 +1644,14 @@
             "title": "改动动机与请求链路",
             "file": "sections/01-why-and-path.zh.md",
             "ready": true,
-            "updatedAt": "2026-12-08T10:51:38.604Z",
+            "updatedAt": "2026-12-08T11:31:05.210Z",
             "status": "ready",
             "revision": 1,
             "proposalsCount": 1,
             "decidedCount": 0,
             "openThreads": 1,
             "needsReply": 0,
-            "markdown": "# 改动动机与请求链路\n\n这个 PR 改了 38 个文件，净删 348 行代码。先不用逐行翻 diff——这里把合并后的链路、刻意没动的部分，以及 1 个需要拍板的过期策略浓缩出来。\n\n```metrics\n- label: 改动文件\n  value: 38\n  delta: \"+842 / -1,190 行\"\n- label: 鉴权路径\n  value: 3 → 1\n  delta: \"合并 REST / SSE / WS\"\n  tone: success\n- label: P99 鉴权\n  value: 4.1ms\n  delta: \"原 35.2ms\"\n  tone: success\n- label: 单测覆盖\n  value: 94.2%\n  delta: \"新增 19 条边界用例\"\n```\n\n## 结构图\n\n<!-- #middleware-layers -->\n```layers\n[入口适配层]\n- REST Router (/api/*)\n- SSE Stream (/v2/events)\n- WebSocket Upgrade (/ws)\n\n--> 统一构造 AuthContext\n\n[统一鉴权中间件（新增）]\n- 本地 JWKS 验签 (1.2ms) !accent\n- 吊销 Bloom 过滤器 (0.3ms) !accent\n- 租户配额只读缓存 !good\n\n--> 注入 req.principal，下游零改动\n\n[下游业务层（不变）]\n- 27 个业务 Handler (仅删重复校验)\n- 审计日志拦截器 !good\n```\n\n## 一次长连接怎么走\n\n<!-- #stream-lifecycle -->\n1. 握手阶段只调一次 `verifyAccessToken()` 校验 JWT 签名和租户范围（`src/auth/middleware.ts`）。\n2. 通过后将不可变 `Principal` 挂到连接上下文，不再在每个 SSE / WS 帧里查 Redis。\n3. 收到 Pub/Sub 吊销事件时，按 `sessionId` 精准踢掉活跃连接（实测断开 < 180ms）。\n4. 删掉旧 `src/auth/legacySession.ts`（412 行）和 3 份重复 Header 解析函数。\n\n## 该保留的\n\n- OAuth 签发流程、Refresh Token 轮换表和审计日志格式完全未动，只重构入口验签。\n\n## 问题和提议\n\n```proposal\nid: p-token-expiry-midstream\ntitle: P1. 长连接运行期间 Access Token 过期怎么处理\nselect: single\ncurrent: 旧代码每 60 秒轮询 Redis，过期直接断 SSE，前端偶发丢消息。\nproblem: 改为握手一次验签后，15 分钟 Access Token 过期时需明确处置边界。\nrecommended: B\noptions:\n  - key: A\n    title: 到期立即断开\n    summary: 安全语义最直白、服务端零状态，但每 15 分钟会触发一次全量重连抖动。\n  - key: B\n    title: 到期前 60 秒发 `auth:refresh`，宽限 90 秒后断开\n    summary: 客户端静默换 Token 无感重连，兼顾安全与不断流，仅增约 40 行代码。\n  - key: C\n    title: 仅收到吊销事件时断开，不查连接内过期\n    summary: 实现最简单、长连接最稳，但角色降权需等手动吊销才生效。\n```\n",
+            "markdown": "# 改动动机与请求链路\n\n这个 PR 改了 38 个文件，净删 348 行代码。先不用逐行翻 diff——这里把合并后的链路、刻意没动的部分，以及 1 个需要拍板的过期策略浓缩出来。\n\n```metrics\n- label: 改动文件\n  value: 38\n  delta: \"+842 / -1,190 行\"\n- label: 鉴权路径\n  value: 3 → 1\n  delta: \"合并 REST / SSE / WS\"\n  tone: success\n- label: P99 鉴权\n  value: 4.1ms\n  delta: \"原 35.2ms\"\n  tone: success\n- label: 单测覆盖\n  value: 94.2%\n  delta: \"新增 19 条边界用例\"\n```\n\n## 结构图\n\n<!-- #middleware-layers -->\n```layers\n[入口适配层]\n- REST Router (/api/*)\n- SSE Stream (/v2/events)\n- WebSocket Upgrade (/ws)\n\n--> 统一构造 AuthContext\n\n[统一鉴权中间件（新增）]\n- 本地 JWKS 验签 (1.2ms) !accent\n- 吊销 Bloom 过滤器 (0.3ms) !accent\n- 租户配额只读缓存 !good\n\n--> 注入 req.principal，下游零改动\n\n[下游业务层（不变）]\n- 27 个业务 Handler (仅删重复校验)\n- 审计日志拦截器 !good\n```\n\n## 一次长连接怎么走\n\n<!-- #stream-lifecycle -->\n1. 握手阶段只调一次 `verifyAccessToken()` 校验 JWT 签名和租户范围（`src/auth/middleware.ts`）。\n2. 通过后将不可变 `Principal` 挂到连接上下文，不再在每个 SSE / WS 帧里查 Redis。\n3. 收到 Pub/Sub 吊销事件时，按 `sessionId` 精准踢掉活跃连接（实测断开 < 180ms）。\n4. 删掉旧 `src/auth/legacySession.ts`（412 行）和 3 份重复 Header 解析函数。\n\n## 该保留的\n\n- OAuth 签发流程、Refresh Token 轮换表和审计日志格式完全未动，只重构入口验签。\n\n## 问题和提议\n\n```proposal\nid: p-token-expiry-midstream\ntitle: P1. 长连接运行期间 Access Token 过期怎么处理\nselect: single\ncurrent: 旧代码每 60 秒轮询 Redis，过期直接断 SSE，前端偶发丢消息。\nproblem: 改为握手一次验签后，15 分钟 Access Token 过期时需明确处置边界。\nrecommended: B\noptions:\n  - A: 到期立即断开，安全语义最直白、服务端零状态，但每 15 分钟会触发一次全量重连抖动。\n  - B: 到期前 60 秒发 `auth:refresh`，宽限 90 秒后断开，客户端静默换 Token 无感重连，仅增约 40 行代码。\n  - C: 仅收到吊销事件时断开，实现最简单、长连接最稳，但角色降权需等手动吊销才生效。\n```\n",
             "parsed": {
               "title": "改动动机与请求链路",
               "headings": [
@@ -1689,22 +1689,22 @@
                   "options": [
                     {
                       "key": "A",
-                      "title": "到期立即断开",
-                      "summary": "安全语义最直白、服务端零状态，但每 15 分钟会触发一次全量重连抖动。",
+                      "title": "到期立即断开，安全语义最直白、服务端零状态，但每 15 分钟会触发一次全量重连抖动。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "B",
-                      "title": "到期前 60 秒发 `auth:refresh`，宽限 90 秒后断开",
-                      "summary": "客户端静默换 Token 无感重连，兼顾安全与不断流，仅增约 40 行代码。",
+                      "title": "到期前 60 秒发 `auth:refresh`，宽限 90 秒后断开，客户端静默换 Token 无感重连，仅增约 40 行代码。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "C",
-                      "title": "仅收到吊销事件时断开，不查连接内过期",
-                      "summary": "实现最简单、长连接最稳，但角色降权需等手动吊销才生效。",
+                      "title": "仅收到吊销事件时断开，实现最简单、长连接最稳，但角色降权需等手动吊销才生效。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     }
@@ -1892,22 +1892,22 @@
                     "options": [
                       {
                         "key": "A",
-                        "title": "到期立即断开",
-                        "summary": "安全语义最直白、服务端零状态，但每 15 分钟会触发一次全量重连抖动。",
+                        "title": "到期立即断开，安全语义最直白、服务端零状态，但每 15 分钟会触发一次全量重连抖动。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "B",
-                        "title": "到期前 60 秒发 `auth:refresh`，宽限 90 秒后断开",
-                        "summary": "客户端静默换 Token 无感重连，兼顾安全与不断流，仅增约 40 行代码。",
+                        "title": "到期前 60 秒发 `auth:refresh`，宽限 90 秒后断开，客户端静默换 Token 无感重连，仅增约 40 行代码。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "C",
-                        "title": "仅收到吊销事件时断开，不查连接内过期",
-                        "summary": "实现最简单、长连接最稳，但角色降权需等手动吊销才生效。",
+                        "title": "仅收到吊销事件时断开，实现最简单、长连接最稳，但角色降权需等手动吊销才生效。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       }
@@ -1922,14 +1922,14 @@
             "title": "风险边界与放量门禁",
             "file": "sections/02-risks-and-rollout.zh.md",
             "ready": true,
-            "updatedAt": "2026-12-08T10:51:38.719Z",
+            "updatedAt": "2026-12-08T11:31:05.261Z",
             "status": "revised",
             "revision": 2,
             "proposalsCount": 1,
             "decidedCount": 0,
             "openThreads": 0,
             "needsReply": 0,
-            "markdown": "# 风险边界与放量门禁\n\n这里列出这个 PR 最容易踩坑的 3 个边界场景，以及放量门禁选项。\n\n## 风险和回滚\n\n<!-- #risk-matrix -->\n| 风险点 | 触发条件 | 已做防护 | 回滚耗时 |\n| :--- | :--- | :--- | :--- |\n| JWKS 轮换瞬间验签失败 | 认证中心切新 `kid` | 未命中 `kid` 时防击穿刷新一次 JWKS（10s 退避） | 切环境变量（< 30s） |\n| 吊销 Pub/Sub 断连 | Redis 瞬断 | 重连后全量补拉近 15 分钟吊销集 | 自动恢复 |\n| 老移动端透传自定义头 | `X-Legacy-Token` | 兼容层保留 2 周并打点统计来源 | 零影响 |\n\n## 问题和提议\n\n```proposal\nid: p-rollout-gates\ntitle: P2. 全量前必须满足哪些灰度门禁（可多选）\nselect: multi\ncurrent: 合并后默认按 10% → 50% → 100% 常规放量。\nproblem: 鉴权位于所有接口最前排，需提前对齐自动止血阈值。\nrecommended: A, B\noptions:\n  - key: A\n    title: 10% 阶段开启新旧验签影子比对（Shadow Diff）\n    summary: 只记差异不阻断，连续 24 小时差异率 0% 再放 50%（旁路开销 ~2ms）。\n  - key: B\n    title: 401/403 突增 > 0.2% 自动回切开关\n    summary: 复用网关告警钩子自动切回旧链路，夜间发布也能止血。\n  - key: C\n    title: 合并前在预发跑 30 分钟 2x 峰值压测\n    summary: 提前压测 Bloom 过滤器内存上限，但会推迟合入约半天。\n```\n",
+            "markdown": "# 风险边界与放量门禁\n\n这里列出这个 PR 最容易踩坑的 3 个边界场景，以及放量门禁选项。\n\n## 风险和回滚\n\n<!-- #risk-matrix -->\n| 风险点 | 触发条件 | 已做防护 | 回滚耗时 |\n| :--- | :--- | :--- | :--- |\n| JWKS 轮换瞬间验签失败 | 认证中心切新 `kid` | 未命中 `kid` 时防击穿刷新一次 JWKS（10s 退避） | 切环境变量（< 30s） |\n| 吊销 Pub/Sub 断连 | Redis 瞬断 | 重连后全量补拉近 15 分钟吊销集 | 自动恢复 |\n| 老移动端透传自定义头 | `X-Legacy-Token` | 兼容层保留 2 周并打点统计来源 | 零影响 |\n\n## 问题和提议\n\n```proposal\nid: p-rollout-gates\ntitle: P2. 全量前必须满足哪些灰度门禁（可多选）\nselect: multi\ncurrent: 合并后默认按 10% → 50% → 100% 常规放量。\nproblem: 鉴权位于所有接口最前排，需提前对齐自动止血阈值。\nrecommended: A, B\noptions:\n  - A: 10% 阶段开启新旧验签影子比对，只记差异不阻断，连续 24 小时差异率 0% 再放 50%（旁路开销 ~2ms）。\n  - B: 401/403 突增 > 0.2% 自动回切旧链路开关，复用网关告警钩子，夜间发布也能止血。\n  - C: 合并前在预发跑 30 分钟 2x 峰值压测，提前压测 Bloom 过滤器内存上限，但推迟合入约半天。\n```\n",
             "parsed": {
               "title": "风险边界与放量门禁",
               "headings": [
@@ -1958,22 +1958,22 @@
                   "options": [
                     {
                       "key": "A",
-                      "title": "10% 阶段开启新旧验签影子比对（Shadow Diff）",
-                      "summary": "只记差异不阻断，连续 24 小时差异率 0% 再放 50%（旁路开销 ~2ms）。",
+                      "title": "10% 阶段开启新旧验签影子比对，只记差异不阻断，连续 24 小时差异率 0% 再放 50%（旁路开销 ~2ms）。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "B",
-                      "title": "401/403 突增 > 0.2% 自动回切开关",
-                      "summary": "复用网关告警钩子自动切回旧链路，夜间发布也能止血。",
+                      "title": "401/403 突增 > 0.2% 自动回切旧链路开关，复用网关告警钩子，夜间发布也能止血。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "C",
-                      "title": "合并前在预发跑 30 分钟 2x 峰值压测",
-                      "summary": "提前压测 Bloom 过滤器内存上限，但会推迟合入约半天。",
+                      "title": "合并前在预发跑 30 分钟 2x 峰值压测，提前压测 Bloom 过滤器内存上限，但推迟合入约半天。",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     }
@@ -2054,22 +2054,22 @@
                     "options": [
                       {
                         "key": "A",
-                        "title": "10% 阶段开启新旧验签影子比对（Shadow Diff）",
-                        "summary": "只记差异不阻断，连续 24 小时差异率 0% 再放 50%（旁路开销 ~2ms）。",
+                        "title": "10% 阶段开启新旧验签影子比对，只记差异不阻断，连续 24 小时差异率 0% 再放 50%（旁路开销 ~2ms）。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "B",
-                        "title": "401/403 突增 > 0.2% 自动回切开关",
-                        "summary": "复用网关告警钩子自动切回旧链路，夜间发布也能止血。",
+                        "title": "401/403 突增 > 0.2% 自动回切旧链路开关，复用网关告警钩子，夜间发布也能止血。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "C",
-                        "title": "合并前在预发跑 30 分钟 2x 峰值压测",
-                        "summary": "提前压测 Bloom 过滤器内存上限，但会推迟合入约半天。",
+                        "title": "合并前在预发跑 30 分钟 2x 峰值压测，提前压测 Bloom 过滤器内存上限，但推迟合入约半天。",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       }
@@ -2178,14 +2178,14 @@
             "title": "Why & Request Path",
             "file": "sections/01-why-and-path.md",
             "ready": true,
-            "updatedAt": "2026-12-08T10:51:38.642Z",
+            "updatedAt": "2026-12-08T11:31:05.236Z",
             "status": "ready",
             "revision": 1,
             "proposalsCount": 1,
             "decidedCount": 0,
             "openThreads": 1,
             "needsReply": 0,
-            "markdown": "# Why & Request Path\n\nThis PR changes 38 files with a net reduction of 348 lines. Before reading file diffs, here is the unified path, what stayed untouched, and one expiry trade-off to settle.\n\n```metrics\n- label: Files Changed\n  value: 38\n  delta: \"+842 / -1,190 LOC\"\n- label: Auth Paths\n  value: 3 → 1\n  delta: \"REST + SSE + WS\"\n  tone: success\n- label: P99 Auth\n  value: 4.1ms\n  delta: \"was 35.2ms\"\n  tone: success\n- label: Coverage\n  value: 94.2%\n  delta: \"+19 edge tests\"\n```\n\n## Structure\n\n<!-- #middleware-layers -->\n```layers\n[Ingress]\n- REST Router (/api/*)\n- SSE Stream (/v2/events)\n- WebSocket Upgrade (/ws)\n\n--> build AuthContext\n\n[Unified Auth Middleware (New)]\n- Local JWKS Verify (1.2ms) !accent\n- Revocation Bloom Filter (0.3ms) !accent\n- Read-only Tenant Cache !good\n\n--> attach req.principal\n\n[Handlers (Untouched)]\n- 27 Route Handlers (boilerplate removed)\n- Audit Log Interceptor !good\n```\n\n## How a Stream Flows\n\n<!-- #stream-lifecycle -->\n1. Handshake runs `verifyAccessToken()` once to validate JWT signature and tenant scopes (`src/auth/middleware.ts`).\n2. An immutable `Principal` attaches to the connection context, removing per-frame Redis lookups.\n3. Revocation events over Pub/Sub evict matching active connections by `sessionId` (< 180ms measured).\n4. Deletes `src/auth/legacySession.ts` (412 LOC) and 3 duplicate header parsers.\n\n## Keep As-Is\n\n- OAuth token issuance, refresh-token rotation tables, and audit log schemas are untouched.\n\n## Problems & Proposals\n\n```proposal\nid: p-token-expiry-midstream\ntitle: P1. Active stream behavior when access token expires\nselect: single\ncurrent: Legacy code polls Redis every 60s and drops SSE abruptly on expiry.\nproblem: With handshake-only verification, we need a clear rule once a 15m token expires mid-stream.\nrecommended: B\noptions:\n  - key: A\n    title: Hard disconnect at exact 15m expiry\n    summary: Strictest boundary with zero server state, but triggers reconnect jitter every 15 minutes.\n  - key: B\n    title: Send `auth:refresh` 60s early + 90s grace window\n    summary: Client swaps tokens silently with zero visible drop; server closes if unrefreshed (~40 LOC).\n  - key: C\n    title: Disconnect only on explicit revocation\n    summary: Simplest and steadiest connections, but role downgrades wait for manual revocation.\n```\n",
+            "markdown": "# Why & Request Path\n\nThis PR changes 38 files with a net reduction of 348 lines. Before reading file diffs, here is the unified path, what stayed untouched, and one expiry trade-off to settle.\n\n```metrics\n- label: Files Changed\n  value: 38\n  delta: \"+842 / -1,190 LOC\"\n- label: Auth Paths\n  value: 3 → 1\n  delta: \"REST + SSE + WS\"\n  tone: success\n- label: P99 Auth\n  value: 4.1ms\n  delta: \"was 35.2ms\"\n  tone: success\n- label: Coverage\n  value: 94.2%\n  delta: \"+19 edge tests\"\n```\n\n## Structure\n\n<!-- #middleware-layers -->\n```layers\n[Ingress]\n- REST Router (/api/*)\n- SSE Stream (/v2/events)\n- WebSocket Upgrade (/ws)\n\n--> build AuthContext\n\n[Unified Auth Middleware (New)]\n- Local JWKS Verify (1.2ms) !accent\n- Revocation Bloom Filter (0.3ms) !accent\n- Read-only Tenant Cache !good\n\n--> attach req.principal\n\n[Handlers (Untouched)]\n- 27 Route Handlers (boilerplate removed)\n- Audit Log Interceptor !good\n```\n\n## How a Stream Flows\n\n<!-- #stream-lifecycle -->\n1. Handshake runs `verifyAccessToken()` once to validate JWT signature and tenant scopes (`src/auth/middleware.ts`).\n2. An immutable `Principal` attaches to the connection context, removing per-frame Redis lookups.\n3. Revocation events over Pub/Sub evict matching active connections by `sessionId` (< 180ms measured).\n4. Deletes `src/auth/legacySession.ts` (412 LOC) and 3 duplicate header parsers.\n\n## Keep As-Is\n\n- OAuth token issuance, refresh-token rotation tables, and audit log schemas are untouched.\n\n## Problems & Proposals\n\n```proposal\nid: p-token-expiry-midstream\ntitle: P1. Active stream behavior when access token expires\nselect: single\ncurrent: Legacy code polls Redis every 60s and drops SSE abruptly on expiry.\nproblem: With handshake-only verification, we need a clear rule once a 15m token expires mid-stream.\nrecommended: B\noptions:\n  - A: Hard disconnect at exact 15m expiry — strictest boundary and zero server state, but triggers reconnect jitter every 15 minutes.\n  - B: Send `auth:refresh` 60s early + 90s grace window — client swaps tokens silently with zero visible drop (~40 LOC).\n  - C: Disconnect only on explicit revocation — simplest connections, but role downgrades wait for manual revocation.\n```\n",
             "parsed": {
               "title": "Why & Request Path",
               "headings": [
@@ -2223,22 +2223,22 @@
                   "options": [
                     {
                       "key": "A",
-                      "title": "Hard disconnect at exact 15m expiry",
-                      "summary": "Strictest boundary with zero server state, but triggers reconnect jitter every 15 minutes.",
+                      "title": "Hard disconnect at exact 15m expiry — strictest boundary and zero server state, but triggers reconnect jitter every 15 minutes.",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "B",
-                      "title": "Send `auth:refresh` 60s early + 90s grace window",
-                      "summary": "Client swaps tokens silently with zero visible drop; server closes if unrefreshed (~40 LOC).",
+                      "title": "Send `auth:refresh` 60s early + 90s grace window — client swaps tokens silently with zero visible drop (~40 LOC).",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "C",
-                      "title": "Disconnect only on explicit revocation",
-                      "summary": "Simplest and steadiest connections, but role downgrades wait for manual revocation.",
+                      "title": "Disconnect only on explicit revocation — simplest connections, but role downgrades wait for manual revocation.",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     }
@@ -2426,22 +2426,22 @@
                     "options": [
                       {
                         "key": "A",
-                        "title": "Hard disconnect at exact 15m expiry",
-                        "summary": "Strictest boundary with zero server state, but triggers reconnect jitter every 15 minutes.",
+                        "title": "Hard disconnect at exact 15m expiry — strictest boundary and zero server state, but triggers reconnect jitter every 15 minutes.",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "B",
-                        "title": "Send `auth:refresh` 60s early + 90s grace window",
-                        "summary": "Client swaps tokens silently with zero visible drop; server closes if unrefreshed (~40 LOC).",
+                        "title": "Send `auth:refresh` 60s early + 90s grace window — client swaps tokens silently with zero visible drop (~40 LOC).",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "C",
-                        "title": "Disconnect only on explicit revocation",
-                        "summary": "Simplest and steadiest connections, but role downgrades wait for manual revocation.",
+                        "title": "Disconnect only on explicit revocation — simplest connections, but role downgrades wait for manual revocation.",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       }
@@ -2456,14 +2456,14 @@
             "title": "Risks & Rollout Gates",
             "file": "sections/02-risks-and-rollout.md",
             "ready": true,
-            "updatedAt": "2026-12-08T10:51:38.825Z",
+            "updatedAt": "2026-12-08T11:31:05.288Z",
             "status": "revised",
             "revision": 2,
             "proposalsCount": 1,
             "decidedCount": 0,
             "openThreads": 0,
             "needsReply": 0,
-            "markdown": "# Risks & Rollout Gates\n\nThree sharpest edge cases in this PR and the rollout gates to confirm before merging.\n\n## Risks & Rollback\n\n<!-- #risk-matrix -->\n| Risk | Trigger | Mitigation | Rollback |\n| :--- | :--- | :--- | :--- |\n| JWKS key rotation miss | Issuer rolls new `kid` | Single-flight refresh on unknown `kid` (10s cooldown) | Env flag (< 30s) |\n| Revocation Pub/Sub drop | Brief Redis blip | Re-syncs last 15m revocations on reconnect | Auto-recovers |\n| Legacy custom header | `X-Legacy-Token` | 2-week shim with version telemetry | Zero impact |\n\n## Problems & Proposals\n\n```proposal\nid: p-rollout-gates\ntitle: P2. Rollout gates required before 100% traffic\nselect: multi\ncurrent: Standard merge rollout goes 10% → 50% → 100%.\nproblem: Auth sits in front of every route; align on automatic safety thresholds upfront.\nrecommended: A, B\noptions:\n  - key: A\n    title: Shadow-diff new vs legacy auth at 10% canary\n    summary: Log mismatches without blocking; advance to 50% after 24h at 0% diff (~2ms async cost).\n  - key: B\n    title: Auto-rollback flag if 401/403 spikes > 0.2%\n    summary: Hooks into gateway alert webhook to revert automatically even off-hours.\n  - key: C\n    title: Run 30m 2x-peak soak test before merge\n    summary: Validates Bloom filter memory ceiling upfront, but delays merge by ~half a day.\n```\n",
+            "markdown": "# Risks & Rollout Gates\n\nThree sharpest edge cases in this PR and the rollout gates to confirm before merging.\n\n## Risks & Rollback\n\n<!-- #risk-matrix -->\n| Risk | Trigger | Mitigation | Rollback |\n| :--- | :--- | :--- | :--- |\n| JWKS key rotation miss | Issuer rolls new `kid` | Single-flight refresh on unknown `kid` (10s cooldown) | Env flag (< 30s) |\n| Revocation Pub/Sub drop | Brief Redis blip | Re-syncs last 15m revocations on reconnect | Auto-recovers |\n| Legacy custom header | `X-Legacy-Token` | 2-week shim with version telemetry | Zero impact |\n\n## Problems & Proposals\n\n```proposal\nid: p-rollout-gates\ntitle: P2. Rollout gates required before 100% traffic\nselect: multi\ncurrent: Standard merge rollout goes 10% → 50% → 100%.\nproblem: Auth sits in front of every route; align on automatic safety thresholds upfront.\nrecommended: A, B\noptions:\n  - A: Shadow-diff new vs legacy auth at 10% canary — advance to 50% only after 24h at 0% diff (~2ms async cost).\n  - B: Auto-rollback flag if 401/403 spikes > 0.2% via gateway alert webhook — safe even for off-hours deploys.\n  - C: Run 30m 2x-peak soak test before merge — validates Bloom filter memory ceiling upfront, delays merge by ~half a day.\n```\n",
             "parsed": {
               "title": "Risks & Rollout Gates",
               "headings": [
@@ -2492,22 +2492,22 @@
                   "options": [
                     {
                       "key": "A",
-                      "title": "Shadow-diff new vs legacy auth at 10% canary",
-                      "summary": "Log mismatches without blocking; advance to 50% after 24h at 0% diff (~2ms async cost).",
+                      "title": "Shadow-diff new vs legacy auth at 10% canary — advance to 50% only after 24h at 0% diff (~2ms async cost).",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "B",
-                      "title": "Auto-rollback flag if 401/403 spikes > 0.2%",
-                      "summary": "Hooks into gateway alert webhook to revert automatically even off-hours.",
+                      "title": "Auto-rollback flag if 401/403 spikes > 0.2% via gateway alert webhook — safe even for off-hours deploys.",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     },
                     {
                       "key": "C",
-                      "title": "Run 30m 2x-peak soak test before merge",
-                      "summary": "Validates Bloom filter memory ceiling upfront, but delays merge by ~half a day.",
+                      "title": "Run 30m 2x-peak soak test before merge — validates Bloom filter memory ceiling upfront, delays merge by ~half a day.",
+                      "summary": "",
                       "pros": "",
                       "cons": ""
                     }
@@ -2588,22 +2588,22 @@
                     "options": [
                       {
                         "key": "A",
-                        "title": "Shadow-diff new vs legacy auth at 10% canary",
-                        "summary": "Log mismatches without blocking; advance to 50% after 24h at 0% diff (~2ms async cost).",
+                        "title": "Shadow-diff new vs legacy auth at 10% canary — advance to 50% only after 24h at 0% diff (~2ms async cost).",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "B",
-                        "title": "Auto-rollback flag if 401/403 spikes > 0.2%",
-                        "summary": "Hooks into gateway alert webhook to revert automatically even off-hours.",
+                        "title": "Auto-rollback flag if 401/403 spikes > 0.2% via gateway alert webhook — safe even for off-hours deploys.",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       },
                       {
                         "key": "C",
-                        "title": "Run 30m 2x-peak soak test before merge",
-                        "summary": "Validates Bloom filter memory ceiling upfront, but delays merge by ~half a day.",
+                        "title": "Run 30m 2x-peak soak test before merge — validates Bloom filter memory ceiling upfront, delays merge by ~half a day.",
+                        "summary": "",
                         "pros": "",
                         "cons": ""
                       }

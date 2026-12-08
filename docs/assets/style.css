@@ -657,6 +657,17 @@ blockquote {
 	font-weight: 650;
 	margin: 0 0 8px;
 	color: var(--fg);
+	display: flex;
+	align-items: baseline;
+	gap: 8px;
+}
+
+.rb-prop-tag {
+	font-size: 12px;
+	font-weight: 650;
+	color: var(--accent);
+	letter-spacing: 0.03em;
+	flex-shrink: 0;
 }
 
 .rb-prop-dl {
@@ -687,13 +698,15 @@ blockquote {
 .rb-opt {
 	width: 100%;
 	display: flex;
-	align-items: flex-start;
+	align-items: baseline;
 	gap: 10px;
 	border: 1px solid var(--line);
 	border-radius: 8px;
 	padding: 8px 12px;
 	background: var(--bg);
 	text-align: left;
+	font-size: 14.5px;
+	line-height: 1.55;
 }
 
 .rb-opt:hover {
@@ -716,69 +729,32 @@ blockquote {
 	color: var(--accent);
 }
 
-.rb-opt-main {
+.rb-opt-text {
 	flex: 1;
 	min-width: 0;
-}
-
-.rb-opt-head {
-	display: flex;
-	align-items: baseline;
-	flex-wrap: wrap;
-	gap: 7px;
-}
-
-.rb-opt-title {
-	font-size: 14.5px;
-	font-weight: 550;
 	color: var(--fg);
 }
 
+.rb-opt-lead {
+	font-weight: 550;
+}
+
 .rb-rec {
+	display: inline-block;
 	font-size: 11px;
 	color: var(--accent);
 	border: 1px solid var(--accent);
 	border-radius: 4px;
 	padding: 0 5px;
+	margin-left: 6px;
 	line-height: 1.45;
-}
-
-.rb-opt-summary {
-	display: block;
-	margin-top: 2px;
-	font-size: 13.5px;
-	color: var(--muted);
-	line-height: 1.5;
-}
-
-.rb-opt-tradeoffs {
-	margin-top: 4px;
-	display: flex;
-	flex-wrap: wrap;
-	gap: 2px 14px;
-	font-size: 12.5px;
-	color: var(--muted);
-}
-
-.rb-opt-pro::before {
-	content: "+ ";
-	color: var(--good);
-	font-weight: 600;
-}
-
-.rb-opt-con::before {
-	content: "− ";
-	color: var(--faint);
-	font-weight: 600;
-}
-
-.rb-opt-check {
-	display: none;
+	vertical-align: 1px;
 }
 
 /* ── Inline Card Thread (Dashed Divider + Compact Cool/Warm Bubbles) ─────────── */
 
 .rb-thread {
+	position: relative;
 	margin-top: 10px;
 	border-top: 1px dashed var(--line);
 	padding-top: 8px;
@@ -794,16 +770,25 @@ blockquote {
 	color: var(--accent);
 }
 
-.rb-thread-head {
-	display: flex;
-	justify-content: flex-end;
-	margin-bottom: 4px;
+.rb-thread-resolve {
+	position: absolute;
+	top: -10px;
+	right: 0;
+	background: var(--panel);
+	padding: 0 6px;
+	opacity: 0;
+	transition: opacity 110ms ease;
+}
+
+.rb-thread:hover .rb-thread-resolve,
+.rb-thread:focus-within .rb-thread-resolve {
+	opacity: 1;
 }
 
 .rb-msgs {
 	display: grid;
 	gap: 6px;
-	margin: 4px 0 8px;
+	margin: 0 0 8px;
 }
 
 .rb-msg {

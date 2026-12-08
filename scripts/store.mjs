@@ -536,21 +536,13 @@ export function generateSnapshotHtml(session, styleCssText = "") {
 			case "proposal": {
 				const p = block.proposal;
 				const selected = voteMap[p.id]?.selected || [];
+				const sep = isZh ? "：" : " — ";
 				const opts = p.options
 					.map((o) => {
 						const isSel = selected.includes(o.key);
 						const isRec = p.recommended?.includes(o.key);
-						return `
-            <div class="rb-opt${isSel ? " is-selected" : ""}">
-              <div class="rb-opt-key">${escapeHtml(o.key)}</div>
-              <div class="rb-opt-main">
-                <div class="rb-opt-head">
-                  <span class="rb-opt-title">${renderInline(o.title)}</span>
-                  ${isRec ? `<span class="rb-rec">${isZh ? "推荐" : "Recommended"}</span>` : ""}
-                </div>
-                ${o.summary ? `<div class="rb-opt-summary">${renderInline(o.summary)}</div>` : ""}
-              </div>
-            </div>`;
+						const line = o.summary ? `<strong>${renderInline(o.title)}</strong>${sep}${renderInline(o.summary)}` : renderInline(o.title);
+						return `<div class="rb-opt${isSel ? " is-selected" : ""}"><span class="rb-opt-key">${escapeHtml(o.key)}</span><span class="rb-opt-text">${line}${isRec ? ` <span class="rb-rec">${isZh ? "推荐" : "Recommended"}</span>` : ""}</span></div>`;
 					})
 					.join("");
 				return `
