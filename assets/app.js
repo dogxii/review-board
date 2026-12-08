@@ -1006,11 +1006,11 @@ function renderThreadInner(sectionId, anchorId, anchorLabel, { alwaysOpen = fals
 		? `<div class="rb-msgs">${thread.messages
 				.map(
 					(m) =>
-						`<div class="rb-msg rb-msg-${escapeHtml(m.author)}"><div class="rb-msg-head"><span class="rb-msg-who">${m.author === "agent" ? t("agent") : t("you")} · ${formatTime(m.createdAt)}</span>${
+						`<div class="rb-msg rb-msg-${escapeHtml(m.author)}">${
 							m.author === "human"
 								? `<button type="button" class="rb-msg-del" data-action="delete-msg" data-key="${escapeHtml(key)}" data-msg="${escapeHtml(m.id)}">${t("delete")}</button>`
 								: ""
-						}</div><div class="rb-msg-body">${renderInline(m.body).replace(/\n/g, "<br>")}</div></div>`,
+						}<span class="rb-msg-who">${m.author === "agent" ? t("agent") : t("you")} · ${formatTime(m.createdAt)}</span>${renderInline(m.body).replace(/\n/g, "<br>")}</div>`,
 				)
 				.join("")}</div>`
 		: "";

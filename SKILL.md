@@ -5,85 +5,81 @@ description: Spin up a local, interactive visual alignment & decision board for 
 
 # Review Board
 
-Turn messy linear chat alignment into a calm, local, structured decision board.
-The agent writes Markdown + JSON on disk; the human reads visuals, clicks A/B/C choices, and leaves anchored comments in a local web UI (`127.0.0.1`). Live updates stream in < 50ms via SSE.
+Turn messy linear chat alignment into a calm, local decision page (`127.0.0.1`).
+The agent writes plain Markdown + JSON on disk; the human reads clean cards, clicks A/B/C choices, and leaves inline comments. Replies stream live via SSE.
 
-## When to Use & Mode Skeletons
+## Writing Discipline (The Secret Sauce — Follow Strictly)
 
-Choose the closest mental model so every section reads in 2–4 minutes:
-- **Architecture Review (`mode: architecture`)**: Split by subsystem (1..N blocks). Each block covers: *How a request flows (numbered steps) → What is stored where (table) → What works well (keep) → Problems & A/B/C proposals*.
-- **PR Walkthrough (`mode: pr`)**: Split by change area: *Why & measured impact → Core execution path → Risk & rollback boundaries → Trade-offs to sign off*.
-- **Tech Selection / RFC (`mode: rfc`)**: *Baseline metrics → Architecture layers → Options matrix → A/B/C proposals*.
-- **Design / Spec Alignment (`mode: spec`)**: *User flow → Edge cases → Open product/UX decisions as A/B/C cards*.
+Your writing quality matters more than any UI feature. Write like a principal engineer walking a teammate through the real codebase on a whiteboard:
 
-Skip for trivial one-line fixes or simple yes/no questions.
+1. **Match the user's language & speak plainly.**
+   - Write in the same language the user is speaking (natural Chinese if they talk in Chinese; crisp English if English).
+   - Use **direct, concrete headings** — never corporate jargon:
+     - Good (ZH): `结构图` / `一次调用怎么走` / `存了什么` / `该保留的` / `问题和提议`
+     - Good (EN): `Structure` / `How a call flows` / `What is stored` / `Keep as-is` / `Problems & Proposals`
+     - Bad: *"Systemic Architectural Overview & Persistence Paradigm"*
+2. **Measure before claiming.** Count files, endpoints, tools, tokens, LOC, or latency first. Cite real filenames, routes, and numbers (`catalog.json`, `45s timeout`, `129 tools ~24k tokens`). Ban vague adjectives without numbers.
+3. **Short sentences, clear causal logic.**
+   - Every numbered flow step = 1 short sentence with the real entry point / file / behavior.
+   - Use a compact **3-column table** (`位置 | 内容 | 谁写` or `Where | What | Writer`) for state/storage instead of prose.
+   - Explicitly list **what works well and should be kept as-is** so nothing good gets over-engineered.
+4. **Keep proposals razor-tight (5-second scan).**
+   - `current`: 1 concrete sentence.
+   - `problem`: 1 concrete sentence with measured impact.
+   - `options` (`A` / `B` / `C`): each option gets a crisp `title` + **1-sentence `summary` stating the core trade-off directly**. Do **not** bloat options with extra `pros`/`cons` paragraphs unless truly essential.
+   - Always mark `recommended` and make every option genuinely distinct and buildable.
+5. **Chunk the pacing.** Outline all planned blocks in `board.json` up front (unwritten ones `"ready": false`), write **Block 1** deeply, stop and let the human review it. Never dump 8 blocks at once.
+6. **Direct replies + promote new questions into proposals.**
+   - When replying to human comments, match their numbering and **put the direct answer first** (`1. Yes. ...` / `1. 要。...`), followed by verified code evidence.
+   - If a comment uncovers a new decision, append a new `proposal` card at the bottom of the section and tell the human in the reply (e.g. *"Added P4 at the bottom for you to pick."*).
+   - NEVER overwrite or delete human comments — append `author: "agent"` replies only.
+7. **100% local & private.** Bind `127.0.0.1` only. Never send project data off-machine.
 
-## Core Discipline (Non-Negotiable)
+## Mode Skeletons
 
-1. **Measure before claiming.** Count files, endpoints, LOC, tools, tokens, latency, or call sites before stating a problem. Never write vague adjectives ("bloated", "slow") without numbers.
-2. **State what to keep.** Every review should explicitly call out what already works well and should *not* be touched.
-3. **Structure every decision.** Each proposal MUST state: `current` state, `problem` (with evidence), 2–4 concrete options (`A`/`B`/`C`) with trade-offs, and a `recommended` option.
-4. **Promote open questions into proposals.** When a human raises a new design trade-off in a card comment, answer directly in-thread AND append a new ` ```proposal ` card at the bottom of the section (e.g. "Added P4 below for you to pick") so decisions never get lost in prose.
-5. **Chunk the pacing.** Do NOT dump 8 sections at once. Outline the full roadmap in `board.json` (`ready: false` for upcoming blocks), write **Section 1** deeply, wait for human review, reply inline to every comment, then advance to Section 2.
-6. **Append-only comments.** NEVER delete or overwrite human comments in `comments.json`. Only append `author: "agent"` replies (prefer `cli.mjs reply`).
-7. **100% local & private.** Never bind outside `127.0.0.1`, never fetch external CDNs, never send project data off-machine.
+Pick the cleanest block structure for the task:
+- **Architecture Review (`mode: architecture`)**: Split by subsystem (1..N blocks). Each block: *1-line intro + measured facts → `结构图 / Structure` (`layers`) → `一次调用怎么走 / How a call flows` (numbered steps) → `存了什么 / What is stored` (3-col table) → `该保留的 / Keep as-is` → `问题和提议 / Proposals`*.
+- **PR Walkthrough (`mode: pr`)**: *Diff facts → `改了哪条路径 / Request path` → `风险和回滚 / Risks & rollback` (table) → `待拍板 / Decisions`*.
+- **Tech Selection / RFC (`mode: rfc`)**: *Baseline facts → `方案对比 / Comparison` (table) → `提议 / Proposals`*.
+- **Spec / Design Alignment (`mode: spec`)**: *Flow steps → Edge cases → Open decisions as A/B/C cards*.
 
-## Directory & Runtime
+## Runtime & Workflow
 
-All review data lives inside the current project at `.review-board/<session-slug>/` (suggest adding `.review-board/` to `.gitignore`).
-
+Data lives in the current workspace at `.review-board/<session-slug>/` (suggest adding `.review-board/` to `.gitignore`).
 Resolve `<SKILL_DIR>` to the directory containing this `SKILL.md`.
-- **Primary runtime (Node.js >= 18 or Bun)**: `node <SKILL_DIR>/scripts/cli.mjs ...` (or `bun <SKILL_DIR>/scripts/cli.mjs ...`)
-- **Fallback runtime (Python 3 only)**: `python3 <SKILL_DIR>/scripts/server.py --root .review-board`
+- **Node.js >= 18 or Bun**: `node <SKILL_DIR>/scripts/cli.mjs ...`
+- **Python 3 fallback**: `python3 <SKILL_DIR>/scripts/server.py --root .review-board`
 
-## Workflow Loop
-
-### Step 1 — Research & Measure
-Inspect the relevant codebase first. Gather hard numbers (counts, sizes, timings, dependencies) and identify the real decision points.
-
-### Step 2 — Initialize Session & Start Server
+### Step 1 — Measure & Initialize
+Inspect the codebase and gather real numbers first. Then initialize and launch:
 ```bash
 node <SKILL_DIR>/scripts/cli.mjs init <session-slug> \
-  --title "Human-Readable Review Title" \
-  --subtitle "One-line scope and goal" \
+  --title "架构评审" \
+  --subtitle "One-line scope" \
   --mode architecture
 
 node <SKILL_DIR>/scripts/cli.mjs serve --daemon --open <session-slug>
 ```
-`serve --daemon` automatically reuses an existing healthy server for the workspace and prints the local URL (e.g. `http://127.0.0.1:4789/<session-slug>`).
 
-### Step 3 — Write One Section at a Time
-Outline all upcoming sections in `.review-board/<session-slug>/board.json` (marking unwritten blocks `"ready": false` so the human sees the full map), then write `.review-board/<session-slug>/sections/01-<topic>.md`.
-Read `<SKILL_DIR>/references/authoring-guide.md` for the exact syntax of:
-- ` ```metrics ` (evidence strip)
-- ` ```layers ` (zero-coordinate responsive architecture layer diagram — preferred over raw SVG!)
-- ` ```callout ` (`tone: keep | note | warn | risk`)
-- ` ```proposal ` (`id`, `title`, `select: single|multi`, `current`, `problem`, `recommended`, `options`)
-- Inline `<svg>` diagrams themed with PawKit CSS variables (`var(--pk-fg)`, `var(--pk-surface)`, `var(--pk-accent)`)
-- Semantic anchors (`<!-- #anchor-id -->`)
+### Step 2 — Outline & Draft Block 1
+List all planned blocks in `.review-board/<session-slug>/board.json` (mark upcoming blocks `"ready": false`), then write `sections/01-<topic>.md` following `<SKILL_DIR>/references/authoring-guide.md`.
+Share the local URL with the user and wait for them to review and reply.
 
-Tell the user the URL and invite them to review Section 1, click options, leave comments, and click **Done · Copy for Agent** (or reply "看完了").
-
-### Step 4 — Read Feedback & Reply Inline
-When the human finishes reviewing a section, inspect all votes and open threads in one command:
+### Step 3 — Read Feedback & Reply Inline
 ```bash
 node <SKILL_DIR>/scripts/cli.mjs status <session-slug> --json
 ```
-For every open thread awaiting reply (`awaitingReply`), respond directly on the thread:
+Reply to every open thread (`awaitingReply`):
 ```bash
-node <SKILL_DIR>/scripts/cli.mjs reply <session-slug> "<sectionId>::<anchorId>" "Your concrete reply here." --resolve
+node <SKILL_DIR>/scripts/cli.mjs reply <session-slug> "<sectionId>::<anchorId>" "Direct answer first, then facts." --resolve
 ```
-- Omit `--resolve` if you are asking a follow-up question that still needs human input.
-- If you revise the section Markdown based on feedback, mark it revised so the human sees the updated revision badge:
+Omit `--resolve` if you still need human input. If you edited the section Markdown (e.g., added a new proposal), run:
 ```bash
 node <SKILL_DIR>/scripts/cli.mjs mark <session-slug> <sectionId> revised
 ```
-The browser updates live via SSE (< 50ms) without reload.
 
-### Step 5 — Advance or Finalize
-- If more sections remain, draft the next section (`02-<topic>.md`) incorporating prior decisions and notify the user.
-- Once aligned, export the ADR decision log (and optional offline HTML snapshot):
+### Step 4 — Advance or Finalize
+Draft the next block once the current block is aligned. When done, export the ADR log and split finalized decisions into **small, reviewable PRs**:
 ```bash
 node <SKILL_DIR>/scripts/cli.mjs export <session-slug> --snapshot
 ```
-- Then translate `.review-board/<session-slug>/decisions.md` into a concrete, dependency-ordered plan of **small, reviewable PRs** (with acceptance criteria) before writing implementation code.

@@ -467,7 +467,7 @@ export function generateSnapshotHtml(session, styleCssText = "") {
 		const items = t.messages
 			.map(
 				(m) =>
-					`<div class="rb-msg rb-msg-${escapeHtml(m.author)}"><div class="rb-msg-head"><span class="rb-msg-who">${m.author === "agent" ? "Agent" : isZh ? "评审人" : "Reviewer"}</span></div><div class="rb-msg-body">${renderInline(m.body).replace(/\n/g, "<br>")}</div></div>`,
+					`<div class="rb-msg rb-msg-${escapeHtml(m.author)}"><span class="rb-msg-who">${m.author === "agent" ? "Agent" : isZh ? "评审人" : "Reviewer"}</span>${renderInline(m.body).replace(/\n/g, "<br>")}</div>`,
 			)
 			.join("");
 		return `<div class="rb-thread"><div class="rb-msgs">${items}</div></div>`;

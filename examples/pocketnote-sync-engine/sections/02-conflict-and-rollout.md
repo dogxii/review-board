@@ -1,14 +1,14 @@
 # Conflict Resolution & Rollout
 
-Once delta transport is settled, we need a predictable conflict policy and a low-risk migration path for existing clients running `v2.x`.
+With transport settled, this block locks down two launch-critical choices: how concurrent edits merge, and how legacy `v2.x` mobile clients stay compatible.
 
-## Layered Write & Compatibility Pipeline
+## Compatibility Pipeline
 
 <!-- #rollout-layers -->
 ```layers
-[Client Apps]
+[Clients]
 - Web & Desktop (v3 delta) !accent
-- Mobile iOS / Android (v2 legacy · 28% share) !hot
+- Mobile v2 Legacy (polling · 28% share) !hot
 
 --> unified write boundary
 
@@ -18,48 +18,42 @@ Once delta transport is settled, we need a predictable conflict policy and a low
 
 --> serialized per-note op-log
 
-[Storage & Merge Engine]
-- Postgres Op-Log (append-only) !good
+[Storage & Merge]
+- Postgres Op-Log !good
 - Block HLC Merger (93% auto-merge)
-- Conflict Copy Generator (7% same-block)
+- Conflict Copy Fallback (7% same-line)
 ```
 
 ## Measured Conflict Profile
 
 <!-- #conflict-table -->
-| Conflict Type | Share of Prod Conflicts | Current Outcome | User Impact |
+| Conflict Type | Prod Share | Current Outcome | Impact |
 | :--- | :--- | :--- | :--- |
-| Same note, different paragraphs | 74% | Whole-note last-write-wins | Silent paragraph loss |
-| Title / tag metadata edits | 19% | Last-write-wins | Minor annoyance |
-| Same sentence concurrent edits | 7% | Last-write-wins | High frustration |
+| Same note, different paragraphs | 74% | Whole-note LWW | Silent paragraph loss |
+| Title or tag metadata | 19% | Whole-note LWW | Occasional revert |
+| Same sentence edited concurrently | 7% | Whole-note LWW | High user frustration |
+
+## Rollout Constraint
+
+- 28% of iOS users take 4–6 weeks to update. Keep `/v1/notes` backed by the same `op_log` until legacy traffic drops below 2%.
+
+## Problems & Proposals
 
 ```proposal
 id: p-conflict-strategy
-title: Merge strategy for concurrent note edits
+title: P3. Merge strategy for concurrent edits
 select: single
-current: Whole-note last-write-wins (LWW) based on server receive timestamp.
-problem: 74% of real conflicts touch disjoint paragraphs in the same note, yet LWW overwrites the entire document.
+current: Whole-note last-write-wins (LWW) based on server receive time.
+problem: 74% of real conflicts touch different paragraphs, yet LWW overwrites the entire note.
 recommended: B
 options:
   - key: A
     title: Full Yjs / Automerge text CRDT
-    summary: Character-level automatic merging with live multi-cursor collaboration.
-    pros: Handles simultaneous typing on the same sentence seamlessly
-    cons: 4.5x storage bloat on history, rewrites editor state model (~3 weeks)
+    summary: Auto-merges same-sentence typing seamlessly, but bloats history 4.5x and rewrites editor state (~3 weeks).
   - key: B
-    title: Block-level LWW + conflict copy fallback
-    summary: Track per-block HLC timestamps; disjoint blocks merge cleanly, true same-block collisions keep a side-by-side copy.
-    pros: Solves 93% of real conflicts with zero editor rewrite and < 8% storage overhead
-    cons: Same-sentence collisions still surface a manual merge banner (7% of cases)
+    title: Block-level HLC merge + conflict copy fallback
+    summary: Solves 93% of real conflicts with zero editor rewrite and < 8% storage overhead; only 7% same-line edits show a side-by-side copy.
   - key: C
-    title: Keep whole-note LWW with optimistic lock warning
-    summary: Reject stale writes with HTTP 409 and prompt user to pick mine vs theirs.
-    pros: Smallest implementation
-    cons: Interrupts flow frequently on mobile reconnects
-```
-
-```callout
-tone: warn
-title: Rollout constraint — old mobile clients stay active for ~6 weeks
-Telemetry shows 28% of iOS users take 4–6 weeks to update. The server must keep legacy `/v1/notes` polling read/write compatible behind the same op-log until legacy traffic drops below 2%.
+    title: Keep whole-note LWW with HTTP 409 prompt
+    summary: Smallest code diff, but interrupts mobile writers on flaky reconnects.
 ```

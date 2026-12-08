@@ -224,7 +224,7 @@ test("example demo session loads cleanly with layers diagram and planned section
 		assert.equal(zhData.board.lang, "zh");
 		assert.equal(zhData.board.title, "PocketNote 同步引擎重构评审");
 		assert.equal(zhData.sections[0].title, "传输层与数据流");
-		assert.ok(zhData.sections[0].markdown.includes("轮询请求量"));
+		assert.ok(zhData.sections[0].markdown.includes("轮询请求"));
 		assert.ok(zhData.comments.threads["01-transport-and-flow::p-transport"].messages[0].body.includes("Nginx"));
 
 		const enData = await fetch(`${srv.url}/api/sessions/pocketnote-sync-engine?lang=en`).then((r) => r.json());
