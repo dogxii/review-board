@@ -406,6 +406,13 @@ export function parseSectionMarkdown(markdown = "") {
 					label: "Architecture Layers",
 					entries,
 				});
+			} else if (lang === "tree") {
+				blocks.push({
+					type: "tree",
+					id: consumeAnchor(rawContent, "tree"),
+					label: "File Tree",
+					text: rawContent,
+				});
 			} else if (lang === "proposal") {
 				proposalSeq++;
 				const prop = parseProposalBlock(rawContent, proposalSeq);
@@ -456,6 +463,22 @@ export function parseSectionMarkdown(markdown = "") {
 				tag,
 				html,
 			});
+			continue;
+		}
+
+		// Standalone Markdown image block: ![caption](img/shot.png)
+		const imgMatch = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)\)\s*$/);
+		if (imgMatch) {
+			const alt = imgMatch[1].trim();
+			const src = imgMatch[2].trim();
+			blocks.push({
+				type: "image",
+				id: consumeAnchor(src, "shot"),
+				label: alt || "Screenshot",
+				alt,
+				src,
+			});
+			i++;
 			continue;
 		}
 

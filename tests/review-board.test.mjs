@@ -167,6 +167,21 @@ options:
 		assert.ok(snapHtml.includes("--pk-accent"));
 		assert.ok(snapHtml.includes("In-memory LRU"));
 
+		// Verify session-local image serving + reject non-image files via /files/
+		fs.mkdirSync(path.join(sessionDir, "img"), { recursive: true });
+		fs.writeFileSync(path.join(sessionDir, "img/demo.svg"), `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>`, "utf8");
+		const imgRes = await fetch(`${srv.url}/api/sessions/demo-rfc/files/img/demo.svg`);
+		assert.equal(imgRes.status, 200);
+		assert.ok((await imgRes.text()).includes("<svg"));
+
+		const blockedRes = await fetch(`${srv.url}/api/sessions/demo-rfc/files/comments.json`);
+		assert.equal(blockedRes.status, 404, "non-image files must never be exposed via /files/");
+
+		// Verify parser handles ```tree and standalone ![caption](img/demo.svg)
+		const tourParsed = parseSectionMarkdown("# Tour\n\n```tree\nsrc/\n└── app.ts # entry\n```\n\n![App UI](img/demo.svg)\n");
+		assert.ok(tourParsed.blocks.some((b) => b.type === "tree"));
+		assert.ok(tourParsed.blocks.some((b) => b.type === "image" && b.src === "img/demo.svg" && b.alt === "App UI"));
+
 		// Verify CLI status + reply + export against same root
 		const statusOut = execFileSync(process.execPath, [CLI_PATH, "status", "demo-rfc", "--root", tmpRoot, "--json"], {
 			encoding: "utf8",

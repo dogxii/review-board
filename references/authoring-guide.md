@@ -1,10 +1,11 @@
 # Review Board Authoring Guide
 
-Each block is a plain Markdown file in `.review-board/<session>/sections/01-<name>.md`.
-Every `##` heading automatically renders as a clean paper card with its own inline comment area at the bottom. Every ```` ```proposal ```` block renders as a dedicated decision card with an always-ready comment input.
+Every section is a plain Markdown file in `.review-board/<session>/sections/01-<name>.md`.
+Each `##` heading automatically wraps its content into a clean card with an embedded inline comment area at the bottom. Each ```` ```proposal ```` renders as its own decision card with a 0-click comment bar.
 
-## 1. Ideal Block Rhythm (Readable in 2–3 Minutes)
+## 1. Block Templates
 
+### Architecture / Review Block (2–3 min read)
 ```markdown
 # 1. 引擎核心
 
@@ -25,7 +26,6 @@ Every `##` heading automatically renders as a clean paper card with its own inli
 ## 一次调用怎么走
 1. `cli` 读缓存目录 `catalog.json`，没引擎就先拉起一个。
 2. `POST /v1/call/<tool>` 带当前目录和会话头。
-3. ...
 
 ## 存了什么
 | 位置 | 内容 | 谁写 |
@@ -41,6 +41,13 @@ Every `##` heading automatically renders as a clean paper card with its own inli
 ```
 ```
 
+### Tour / Walkthrough Block (0 proposals allowed)
+Use when walking a human through an existing system, plugin architecture, or UI:
+- Lead with a 1-sentence verdict + measured `metrics`
+- Put local screenshots in `.review-board/<session>/img/` and embed via `![caption](img/demo.png)`
+- Show directory structure with ` ```tree ` and architecture with ` ```layers `
+- Use `.rb-explorer` for clickable master-detail inspection (e.g., 10 hooks or endpoints without long vertical scroll)
+
 ---
 
 ## 2. Measured Facts (` ```metrics `)
@@ -53,7 +60,6 @@ Every `##` heading automatically renders as a clean paper card with its own inli
   tone: warning
 - label: P95 延迟
   value: 3.2s
-  delta: "目标 < 1s"
   tone: success
 ```
 ````
@@ -62,8 +68,6 @@ Tones: `neutral` (default), `success`, `warning`, `danger`.
 ---
 
 ## 3. Declarative Layer Diagram (` ```layers `)
-
-Zero coordinate math — wraps cleanly on any screen width:
 
 ````markdown
 ```layers
@@ -79,13 +83,29 @@ Zero coordinate math — wraps cleanly on any screen width:
 - 本地存储 !good
 ```
 ````
-Optional trailing tones on any box: `!hot` (bottleneck), `!accent` (proposed change), `!good` (healthy / keep).
+Box tones: `!hot` (bottleneck), `!accent` (proposed change), `!good` (healthy / keep).
 
 ---
 
-## 4. Proposals (` ```proposal `) — Single-Line Options!
+## 4. File Tree (` ```tree `) & Local Screenshots
 
-Use single-line `- A: ...` options so the reviewer scans A/B/C in 5 seconds with zero two-tier visual weight. Never repeat the same fact across `current`, `problem`, and `options`:
+````markdown
+```tree
+plugins/
+├── manifest.json     # 声明权限与入口
+├── hooks/            # 生命周期钩子
+└── ui/panel.tsx      # 侧边栏面板
+```
+
+![主界面插件入口与运行态](img/plugin-panel.png)
+````
+Place images inside `.review-board/<session>/img/`. They are served automatically at `/api/sessions/<slug>/files/img/...` and auto-inlined as base64 in offline HTML snapshots.
+
+---
+
+## 5. Single-Line Proposals (` ```proposal `)
+
+Always prefer single-line `- A: ...` options (no multi-line title/subtitle/pros/cons stack). Do not repeat the same fact across `current`, `problem`, and `options`:
 
 ````markdown
 ```proposal
@@ -101,29 +121,39 @@ options:
   - C: 自适应轮询退避（2s–30s），1 天能上、零基建改动，但解决不了近实时同步。
 ```
 ````
-
-- Use `select: multi` when the reviewer can pick multiple items.
-- Give each proposal a short stable `id` (e.g., `p1-transport`, `p2-outbox`).
+Use `select: multi` for multi-select decisions.
 
 ---
 
-## 5. Callouts & Semantic Anchors
+## 6. Interactive Tour Primitives (Optional HTML Pass-Through)
 
-````markdown
-```callout
-tone: keep
-title: 原样保留
-SQLite WAL 实测 4,200 次写入/秒无锁竞争，不动存储层，只换同步适配层。
+When a tour or audit needs richer layout inside a card, these built-in classes work out of the box (auto Light / Paper / Dark):
+
+- **Interactive Explorer** (clickable left list → right detail panel, auto-wired by `app.js`):
+```html
+<div class="rb-explorer">
+  <div class="keys">
+    <div class="group">生命周期</div>
+    <button data-pick="init"><code>onInit</code><small>启动</small></button>
+    <button data-pick="call"><code>onCall</code><small>调用</small></button>
+  </div>
+  <div>
+    <div data-show="init"><p>启动时校验 manifest 并注册工具。</p></div>
+    <div data-show="call"><p>每次调用前检查权限与配额。</p></div>
+  </div>
+</div>
 ```
-````
-
-Add `<!-- #stable-id -->` above a section body if you plan to rename the heading later without breaking existing comment links.
+- **Two-column comparison**: `<div class="rb-two"><div class="rb-card plus"><h3>做得好</h3>...</div><div class="rb-card minus"><h3>短板</h3>...</div></div>`
+- **Score grades**: `<span class="rb-grade g-a">A</span>` (`g-a`, `g-b`, `g-c`, `g-d`)
+- **Horizontal 3-step cards**: `<div class="rb-steps-h"><div><h3>步骤名</h3><p>说明</p></div>...</div>`
+- **Coverage matrix**: `<table class="rb-matrix">...<td class="y"></td>...</table>`
+- **Comparison indicators**: `<span class="yes">支持</span>` / `<span class="part">部分</span>` / `<span class="no">无</span>`
 
 ---
 
-## 6. Planned Roadmap Sections (`ready: false`)
+## 7. Planned Roadmap Sections (`ready: false`)
 
-List all blocks up front in `board.json` so the top progress bar shows the whole map while keeping unwritten blocks dimmed:
+Declare the full block outline in `board.json` up front so the top bar shows total scope while unwritten blocks remain dimmed:
 
 ```json
 {

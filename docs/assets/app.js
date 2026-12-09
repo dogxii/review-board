@@ -952,6 +952,20 @@ function renderInnerBlock(b) {
 				.join("");
 			return `<div class="rb-layers">${html}</div>`;
 		}
+		case "tree": {
+			const lines = escapeHtml(b.text)
+				.split("\n")
+				.map((l) => l.replace(/(\s+#\s+.*)$/, "<em>$1</em>"))
+				.join("\n");
+			return `<pre class="rb-tree">${lines}</pre>`;
+		}
+		case "image": {
+			let src = b.src;
+			if (!/^(https?:|data:|\/)/i.test(src) && state.sessionId && !IS_STATIC) {
+				src = `/api/sessions/${encodeURIComponent(state.sessionId)}/files/${src.replace(/^\.?\//, "")}`;
+			}
+			return `<figure class="rb-shot"><img src="${escapeHtml(src)}" alt="${escapeHtml(b.alt)}" loading="lazy" />${b.alt ? `<figcaption>${escapeHtml(b.alt)}</figcaption>` : ""}</figure>`;
+		}
 		case "html":
 			return `<div class="rb-visual">${b.html}</div>`;
 		default:
@@ -1282,6 +1296,8 @@ function render() {
     ${renderCommandPalette()}
   `;
 
+	wireExplorers();
+
 	if (state.cmdOpen) {
 		const inp = document.getElementById("rb-cmd-input");
 		if (inp) {
@@ -1289,6 +1305,20 @@ function render() {
 			inp.setSelectionRange(inp.value.length, inp.value.length);
 		}
 	}
+}
+
+function wireExplorers() {
+	document.querySelectorAll(".rb-explorer, .explorer").forEach((ex) => {
+		const buttons = [...ex.querySelectorAll("[data-pick]")];
+		const panels = [...ex.querySelectorAll("[data-show]")];
+		if (!buttons.length) return;
+		const pick = (key) => {
+			buttons.forEach((b) => b.classList.toggle("on", b.dataset.pick === key));
+			panels.forEach((p) => (p.hidden = p.dataset.show !== key));
+		};
+		const active = buttons.find((b) => b.classList.contains("on")) || buttons[0];
+		pick(active.dataset.pick);
+	});
 }
 
 function renderPreservingFocus() {
@@ -1316,6 +1346,18 @@ document.addEventListener("click", (e) => {
 });
 
 appEl.addEventListener("click", (e) => {
+	const pickBtn = e.target.closest("[data-pick]");
+	if (pickBtn) {
+		const ex = pickBtn.closest(".rb-explorer, .explorer");
+		if (ex) {
+			const key = pickBtn.dataset.pick;
+			ex.querySelectorAll("[data-pick]").forEach((b) => b.classList.toggle("on", b.dataset.pick === key));
+			ex.querySelectorAll("[data-show]").forEach((p) => (p.hidden = p.dataset.show !== key));
+			playSound("tick");
+			return;
+		}
+	}
+
 	const cmdBtn = e.target.closest("[data-cmd-idx]");
 	if (cmdBtn) {
 		e.stopPropagation();

@@ -531,6 +531,27 @@ export function generateSnapshotHtml(session, styleCssText = "") {
 					.join("");
 				return `<div class="rb-card"><div class="rb-layers">${entriesHtml}</div>${renderThread(secId, block.id)}</div>`;
 			}
+			case "tree": {
+				const lines = escapeHtml(block.text)
+					.split("\n")
+					.map((l) => l.replace(/(\s+#\s+.*)$/, "<em>$1</em>"))
+					.join("\n");
+				return `<div class="rb-card"><pre class="rb-tree">${lines}</pre>${renderThread(secId, block.id)}</div>`;
+			}
+			case "image": {
+				let src = block.src;
+				if (!/^(https?:|data:|\/)/i.test(src) && session.dir) {
+					const abs = path.resolve(session.dir, src);
+					if (abs.startsWith(path.resolve(session.dir) + path.sep) && fs.existsSync(abs)) {
+						const ext = path.extname(abs).toLowerCase();
+						const mimeMap = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif", ".svg": "image/svg+xml" };
+						if (mimeMap[ext]) {
+							src = `data:${mimeMap[ext]};base64,${fs.readFileSync(abs).toString("base64")}`;
+						}
+					}
+				}
+				return `<div class="rb-card"><figure class="rb-shot"><img src="${escapeHtml(src)}" alt="${escapeHtml(block.alt)}" />${block.alt ? `<figcaption>${escapeHtml(block.alt)}</figcaption>` : ""}</figure>${renderThread(secId, block.id)}</div>`;
+			}
 			case "html":
 				return `<div class="rb-card"><div class="rb-visual">${block.html}</div>${renderThread(secId, block.id)}</div>`;
 			case "proposal": {

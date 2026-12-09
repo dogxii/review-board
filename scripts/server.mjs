@@ -35,8 +35,14 @@ const MIME = {
 	".json": "application/json; charset=utf-8",
 	".svg": "image/svg+xml",
 	".png": "image/png",
+	".jpg": "image/jpeg",
+	".jpeg": "image/jpeg",
+	".webp": "image/webp",
+	".gif": "image/gif",
 	".ico": "image/x-icon",
 };
+
+const SESSION_MEDIA_EXTS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"]);
 
 function parseBody(req, limitBytes = 2 * 1024 * 1024) {
 	return new Promise((resolve, reject) => {
@@ -334,6 +340,28 @@ export function startServer(options = {}) {
 					const outPath = path.join(sessionDir, "decisions.md");
 					fs.writeFileSync(outPath, markdown, "utf8");
 					return sendJson(res, 200, { ok: true, path: outPath, markdown });
+				}
+
+				// GET /api/sessions/:id/files/* (safe session-local images only)
+				if (method === "GET" && sub.startsWith("/files/")) {
+					const rel = sub.slice("/files/".length);
+					const filePath = path.resolve(sessionDir, rel);
+					const ext = path.extname(filePath).toLowerCase();
+					if (
+						!filePath.startsWith(path.resolve(sessionDir) + path.sep) ||
+						!SESSION_MEDIA_EXTS.has(ext) ||
+						!fs.existsSync(filePath)
+					) {
+						res.writeHead(404);
+						return res.end("Not found");
+					}
+					const content = fs.readFileSync(filePath);
+					res.writeHead(200, {
+						"Content-Type": MIME[ext] || "application/octet-stream",
+						"Cache-Control": "no-cache",
+						"Content-Length": content.length,
+					});
+					return res.end(content);
 				}
 
 				// GET /api/sessions/:id/export/snapshot

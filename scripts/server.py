@@ -31,7 +31,12 @@ MIME = {
     ".json": "application/json; charset=utf-8",
     ".svg": "image/svg+xml",
     ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+    ".gif": "image/gif",
 }
+SESSION_MEDIA_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
 
 
 def now_iso() -> str:
@@ -304,6 +309,23 @@ def make_handler(root: Path, port_ref: dict):
                     if sub in ("", "/"):
                         qlang = (parse_qs(parsed.query).get("lang") or [None])[0]
                         return self.send_json(200, load_session(root, slug, qlang))
+                    if sub.startswith("/files/"):
+                        rel = sub[len("/files/") :]
+                        sdir = (root / slug).resolve()
+                        fpath = (sdir / rel).resolve()
+                        ext = fpath.suffix.lower()
+                        if not str(fpath).startswith(str(sdir) + os.sep) or ext not in SESSION_MEDIA_EXTS or not fpath.exists():
+                            self.send_response(404)
+                            self.end_headers()
+                            return
+                        content = fpath.read_bytes()
+                        self.send_response(200)
+                        self.send_header("Content-Type", MIME.get(ext, "application/octet-stream"))
+                        self.send_header("Cache-Control", "no-cache")
+                        self.send_header("Content-Length", str(len(content)))
+                        self.end_headers()
+                        self.wfile.write(content)
+                        return
                 except FileNotFoundError:
                     return self.send_json(404, {"error": "Session not found"})
                 return self.send_json(404, {"error": "Unknown route"})

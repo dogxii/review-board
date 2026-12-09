@@ -1085,6 +1085,267 @@ blockquote {
 	font-size: 13px;
 }
 
+/* ── Tour & Walkthrough Primitives (Screenshots, Tree, Grades, Explorer, Matrix) ─ */
+
+.rb-shot,
+.shot {
+	margin: 10px 0;
+}
+
+.rb-shot img,
+.shot img {
+	display: block;
+	width: 100%;
+	border: 1px solid var(--line);
+	border-radius: 8px;
+}
+
+.rb-shot figcaption,
+.shot figcaption {
+	font-size: 13px;
+	color: var(--muted);
+	margin-top: 6px;
+}
+
+.rb-tree,
+.tree {
+	margin: 6px 0;
+	font-family: var(--pk-font-mono);
+	font-size: 13px;
+	line-height: 1.7;
+	white-space: pre;
+	overflow-x: auto;
+}
+
+.rb-tree em,
+.tree em {
+	color: var(--faint);
+	font-style: normal;
+}
+
+.rb-two,
+.two {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+	margin: 8px 0;
+}
+
+.rb-two > .rb-card,
+.two > .card {
+	margin: 0;
+}
+
+.plus h3 {
+	color: var(--good);
+}
+
+.minus h3 {
+	color: var(--warn);
+}
+
+.rb-grade,
+.grade {
+	display: inline-block;
+	min-width: 2.1em;
+	text-align: center;
+	font-weight: 700;
+	border-radius: 6px;
+	padding: 0 6px;
+	font-variant-numeric: tabular-nums;
+}
+
+.g-a {
+	color: var(--good);
+	background: var(--good-soft);
+}
+
+.g-b {
+	color: var(--accent);
+	background: var(--accent-soft);
+}
+
+.g-c {
+	color: var(--warn);
+	background: var(--warn-soft);
+}
+
+.g-d {
+	color: var(--danger);
+	background: var(--danger-soft);
+}
+
+.rb-explorer,
+.explorer {
+	display: grid;
+	grid-template-columns: 210px 1fr;
+	gap: 12px;
+	margin: 8px 0;
+}
+
+.rb-explorer .keys,
+.explorer .keys {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.rb-explorer .keys button,
+.explorer .keys button {
+	text-align: left;
+	font-size: 13px;
+	border: 1px solid var(--line);
+	background: var(--panel);
+	color: var(--fg);
+	border-radius: 7px;
+	padding: 6px 10px;
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+}
+
+.rb-explorer .keys button code,
+.explorer .keys button code {
+	background: none;
+	padding: 0;
+}
+
+.rb-explorer .keys button small,
+.explorer .keys button small {
+	color: var(--faint);
+	font-variant-numeric: tabular-nums;
+}
+
+.rb-explorer .keys button.on,
+.explorer .keys button.on {
+	border-color: var(--accent);
+	background: var(--accent-soft);
+}
+
+.rb-explorer .keys .group,
+.explorer .keys .group {
+	font-size: 11px;
+	color: var(--faint);
+	letter-spacing: 0.04em;
+	margin: 8px 0 2px 2px;
+}
+
+.rb-explorer .keys .group:first-child,
+.explorer .keys .group:first-child {
+	margin-top: 0;
+}
+
+.rb-explorer [data-show],
+.explorer [data-show] {
+	min-width: 0;
+}
+
+.rb-caps,
+.caps {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+	gap: 10px;
+	margin: 8px 0;
+}
+
+.rb-caps > div,
+.caps .card {
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	padding: 12px 14px;
+}
+
+.rb-steps-h,
+.steps-h {
+	display: grid;
+	grid-template-columns: repeat(3, 1fr);
+	gap: 8px;
+	counter-reset: rb-step;
+	margin: 8px 0;
+}
+
+.rb-steps-h > div,
+.steps-h .card {
+	background: var(--bg);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	padding: 10px 12px;
+	font-size: 13.5px;
+}
+
+.rb-steps-h h3::before,
+.steps-h .card h3::before {
+	counter-increment: rb-step;
+	content: counter(rb-step) " ";
+	color: var(--accent);
+}
+
+.rb-matrix,
+.matrix {
+	font-size: 12.5px;
+}
+
+.rb-matrix th,
+.matrix th {
+	writing-mode: vertical-rl;
+	white-space: nowrap;
+	padding: 6px 4px;
+	font-size: 12px;
+	vertical-align: bottom;
+}
+
+.rb-matrix th:first-child,
+.rb-matrix td:first-child,
+.matrix th:first-child,
+.matrix td:first-child {
+	writing-mode: horizontal-tb;
+	white-space: nowrap;
+	text-align: left;
+	padding-right: 12px;
+}
+
+.rb-matrix td,
+.matrix td {
+	text-align: center;
+	padding: 4px;
+}
+
+.rb-matrix td.y::after,
+.matrix td.y::after {
+	content: "";
+	display: inline-block;
+	width: 10px;
+	height: 10px;
+	border-radius: 3px;
+	background: var(--accent);
+}
+
+.yes {
+	color: var(--good);
+}
+
+.no {
+	color: var(--faint);
+}
+
+.part {
+	color: var(--warn);
+}
+
+@media (max-width: 760px) {
+	.rb-two,
+	.two,
+	.rb-explorer,
+	.explorer {
+		grid-template-columns: 1fr;
+	}
+	.rb-steps-h,
+	.steps-h {
+		grid-template-columns: 1fr 1fr;
+	}
+}
+
 @media (max-width: 560px) {
 	.rb-doc-title {
 		font-size: 22px;
