@@ -254,6 +254,12 @@ test("example demo session loads cleanly with layers diagram and planned section
 		assert.ok(demoBundle.sessions["pr-482-streaming-auth"].zh);
 		assert.ok(demoBundle.sessions["pr-482-streaming-auth"].en);
 		assert.ok(!JSON.stringify(demoBundle).includes("/Users/"), "static bundle must not leak local machine paths");
+
+		// Regression guard: delegated click handlers on #app must never be blocked by inline stopPropagation
+		const appJs = fs.readFileSync(path.join(PROJECT_DIR, "assets/app.js"), "utf8");
+		assert.ok(!appJs.includes('onclick="event.stopPropagation()"'), "inline stopPropagation blocks #app event delegation");
+		const docsAppJs = fs.readFileSync(path.join(PROJECT_DIR, "docs/assets/app.js"), "utf8");
+		assert.equal(docsAppJs, appJs, "docs/assets/app.js must stay in sync with assets/app.js");
 	} finally {
 		await srv.close();
 	}

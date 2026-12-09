@@ -1091,7 +1091,7 @@ function renderOverflowMenu() {
 	if (!state.menuOpen) return "";
 	const curTheme = getTheme();
 	const tn = t("themeNames");
-	return `<div class="rb-menu" onclick="event.stopPropagation()">
+	return `<div class="rb-menu">
     <div class="rb-theme-row" role="radiogroup" aria-label="${escapeHtml(t("themeLabel"))}">
       ${THEMES.map((th) => `<button type="button" class="rb-theme-opt${curTheme === th ? " is-active" : ""}" data-action="set-theme" data-theme="${th}">${escapeHtml(tn[th])}</button>`).join("")}
     </div>
@@ -1175,7 +1175,7 @@ function renderCommandPalette() {
 		.join("");
 
 	return `<div class="rb-overlay" data-action="close-cmd">
-    <div class="rb-cmd" onclick="event.stopPropagation()">
+    <div class="rb-cmd">
       <input class="rb-cmd-input" id="rb-cmd-input" type="text" placeholder="${escapeHtml(t("cmdPlaceholder"))}" value="${escapeHtml(state.cmdQuery)}" autocomplete="off" />
       <div class="rb-cmd-list">${listHtml || `<div style="padding:18px;text-align:center;color:var(--pk-fg-3)">${t("noMatches")}</div>`}</div>
     </div>
@@ -1318,6 +1318,7 @@ document.addEventListener("click", (e) => {
 appEl.addEventListener("click", (e) => {
 	const cmdBtn = e.target.closest("[data-cmd-idx]");
 	if (cmdBtn) {
+		e.stopPropagation();
 		const idx = Number(cmdBtn.dataset.cmdIdx);
 		const item = state._cmdFiltered?.[idx];
 		state.cmdOpen = false;
@@ -1328,7 +1329,22 @@ appEl.addEventListener("click", (e) => {
 	}
 
 	const btn = e.target.closest("[data-action]");
-	if (!btn) return;
+	if (!btn) {
+		if (e.target.closest(".rb-menu") || e.target.closest(".rb-cmd")) {
+			e.stopPropagation();
+		}
+		return;
+	}
+
+	// Clicking inside the command palette body should not trigger backdrop close-cmd
+	if (btn.dataset.action === "close-cmd" && e.target.closest(".rb-cmd")) {
+		return;
+	}
+
+	if (e.target.closest(".rb-more-wrap")) {
+		e.stopPropagation();
+	}
+
 	const action = btn.dataset.action;
 
 	switch (action) {
