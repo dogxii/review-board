@@ -36,6 +36,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ASSETS_DIR = path.resolve(__dirname, "../assets");
 
+const BOOLEAN_FLAGS = new Set(["open", "daemon", "json", "resolve", "snapshot", "help"]);
+
 function parseArgs(argv) {
 	const pos = [];
 	const flags = {};
@@ -48,7 +50,7 @@ function parseArgs(argv) {
 			} else {
 				const k = a.slice(2);
 				const next = argv[i + 1];
-				if (next !== undefined && !next.startsWith("--")) {
+				if (!BOOLEAN_FLAGS.has(k) && next !== undefined && !next.startsWith("--")) {
 					flags[k] = next;
 					i++;
 				} else {
